@@ -4,23 +4,23 @@
  *  State, boot/login, data load, filters, summary, table, pagination, exports
  * ========================================================================== */
 
-var APP_TITLE = 'Freight Register Dashboard';
+var APP_TITLE = 'Outward Freight Details - Rajkot Division';
 var LS_CFG = 'freight_cfg_v1';
 var LS_COLS = 'freight_columns_v1';
 var LS_FILTERS = 'freight_filters_v1';
 var PAGE_SIZE = 100;
 var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 var EMPTY_FILTERS = {
-  period: '', dateFrom: '', dateTo: '', stationFrom: '', stationTo: '',
+  fy: '', period: '', dateFrom: '', dateTo: '', stationFrom: '', stationTo: '',
   commodity: '', consignee: '', paymentMode: '', search: ''
 };
 var FILTER_BINDINGS = [
-  ['period', 'fPeriod'], ['dateFrom', 'fDateFrom'], ['dateTo', 'fDateTo'],
+  ['fy', 'fFY'], ['period', 'fPeriod'], ['dateFrom', 'fDateFrom'], ['dateTo', 'fDateTo'],
   ['stationFrom', 'fStationFrom'], ['stationTo', 'fStationTo'], ['commodity', 'fCommodity'],
   ['consignee', 'fConsignee'], ['paymentMode', 'fPaymentMode'],
   ['search', 'fSearch']
 ];
-var SMART_SELECT_IDS = ['fPeriod', 'fCommodity', 'fConsignee', 'fPaymentMode', 'fDashMonth'];
+var SMART_SELECT_IDS = ['fFY', 'fDashFY', 'fPeriod', 'fCommodity', 'fConsignee', 'fPaymentMode', 'fDashMonth'];
 /* explicit column list — raw_payload kabhi select nahi hota */
 var VIEW_COLS = 'id,batch_id,dvsn,period_from,period_to,paid_type,data_basis,' +
   'rr_number,rr_date,station_from,station_to,rr_type,is_e_rr,is_et_rr,traffic_type,fli_flag,invoice_no,invoice_date,' +
@@ -36,7 +36,7 @@ var state = {
   columns: [], filters: Object.assign({}, EMPTY_FILTERS),
   sort: { key: 'rr_date', dir: 'desc' }, page: 1, filtered: [], parsedUpload: null,
   users: [], colDraft: [], loadingCount: 0,
-  dashMonth: '', searchCtx: null, searchPlan: null, _searchCtxStamp: ''
+  dashMonth: '', dashFY: '', searchCtx: null, searchPlan: null, _searchCtxStamp: ''
 };
 
 function $(id) { return document.getElementById(id); }
@@ -194,6 +194,16 @@ function esc(s) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
   });
 }
+
+/* Indian financial year (Apr-Mar): '2026-11-01' -> '2026-27' */
+function fyOf(iso) {
+  if (!iso) return '';
+  var y = parseInt(String(iso).slice(0, 4), 10), m = parseInt(String(iso).slice(5, 7), 10);
+  if (!y || !m) return '';
+  var s = m >= 4 ? y : y - 1;
+  return s + '-' + ('0' + ((s + 1) % 100)).slice(-2);
+}
+function fyLabel(fy) { return 'F.Y. ' + fy; }
 
 function monthLabel(iso) {
   if (!iso) return '';
@@ -562,6 +572,7 @@ function simpleOpt(v) { return { value: v, label: v }; }
 function populateFilterOptions() {
   var regs = state.registers;
   var periods = uniqueSorted(regs.map(function (r) { return r.period_from; })).reverse();
+  fillSelect($('fFY'), uniqueSorted(regs.map(function (r) { return fyOf(r.period_from); })).reverse().map(function (f) { return { value: f, label: fyLabel(f) }; }), 'All F.Y.');
   fillSelect($('fPeriod'), periods.map(function (p) { return { value: p, label: monthLabel(p) }; }), 'All months');
   fillSelect($('fCommodity'), uniqueSorted(regs.map(function (r) { return r.commodity_name; })).map(simpleOpt), 'All commodities');
   fillSelect($('fConsignee'), uniqueSorted(regs.map(function (r) { return r.consignee_code; })).map(simpleOpt), 'All consignees');
@@ -577,6 +588,7 @@ function sanitizeFilters() {
     for (var i = 0; i < opts.length; i++) if (opts[i].value === val) return true;
     return false;
   }
+  if (f.fy && !hasOption('fFY', f.fy)) f.fy = '';
   if (f.period && !hasOption('fPeriod', f.period)) f.period = '';
   if (f.commodity && !hasOption('fCommodity', f.commodity)) f.commodity = '';
   if (f.consignee && !hasOption('fConsignee', f.consignee)) f.consignee = '';
@@ -645,6 +657,7 @@ function applyFilters() {
   var regs = state.registers, out = [];
   for (var i = 0; i < regs.length; i++) {
     var r = regs[i];
+    if (f.fy && fyOf(r.period_from) !== f.fy) continue;
     if (f.period && r.period_from !== f.period) continue;
     if (from && r.rr_date < from) continue;
     if (to && r.rr_date > to) continue;
@@ -910,13 +923,22 @@ function kpiCardHtml(c) {
 }
 
 function populateDashMonths() {
-  var sel = $('fDashMonth');
-  if (!sel) return;
-  var periods = uniqueSorted((state.registers || []).map(function (r) { return r.period_from; })).reverse();
+  var selM = $('fDashMonth'), selF = $('fDashFY');
+  if (!selM) return;
+  var regs = state.registers || [];
+  var fys = uniqueSorted(regs.map(function (r) { return fyOf(r.period_from); })).reverse();
+  if (state.dashFY && fys.indexOf(state.dashFY) < 0) state.dashFY = '';
+  if (selF) {
+    fillSelect(selF, fys.map(function (f) { return { value: f, label: fyLabel(f) }; }), 'All F.Y.');
+    selF.value = state.dashFY || '';
+    if (selF._smartRefresh) selF._smartRefresh();
+  }
+  var periods = uniqueSorted(regs.filter(function (r) { return !state.dashFY || fyOf(r.period_from) === state.dashFY; })
+    .map(function (r) { return r.period_from; })).reverse();
   if (state.dashMonth && periods.indexOf(state.dashMonth) < 0) state.dashMonth = '';
-  fillSelect(sel, periods.map(function (p) { return { value: p, label: monthLabel(p) }; }), 'All months');
-  sel.value = state.dashMonth || '';
-  if (sel._smartRefresh) sel._smartRefresh();
+  fillSelect(selM, periods.map(function (p) { return { value: p, label: monthLabel(p) }; }), 'All months');
+  selM.value = state.dashMonth || '';
+  if (selM._smartRefresh) selM._smartRefresh();
 }
 
 /* ---- aggregation helpers for the dashboard ---- */
@@ -956,9 +978,19 @@ var STAT_DEFS = [
 ];
 
 function dashRows() {
-  var all = state.registers || [];
-  var month = state.dashMonth || '';
-  return month ? all.filter(function (r) { return r.period_from === month; }) : all;
+  var fy = state.dashFY || '', month = state.dashMonth || '';
+  return (state.registers || []).filter(function (r) {
+    if (fy && fyOf(r.period_from) !== fy) return false;
+    if (month && r.period_from !== month) return false;
+    return true;
+  });
+}
+
+function periodText() {
+  var parts = [];
+  if (state.dashFY) parts.push(fyLabel(state.dashFY));
+  parts.push(state.dashMonth ? monthLabel(state.dashMonth) : 'All months');
+  return parts.join(' \u00B7 ');
 }
 
 function renderDashboard() {
@@ -977,7 +1009,7 @@ function renderDashboard() {
   if ($('dashSubtitle')) {
     $('dashSubtitle').textContent = !hasAny
       ? 'Station-wise freight overview'
-      : ((month ? monthLabel(month) : 'All months') + ' \u00B7 ' + fmtInt(tot.rrs) + ' RRs \u00B7 ' + fmtINRShort(tot.final) + ' total freight');
+      : (periodText() + ' \u00B7 ' + fmtInt(tot.rrs) + ' RRs \u00B7 ' + fmtINRShort(tot.final) + ' total freight');
   }
   if (!hasAny) { kpis.innerHTML = ''; return; }
 
@@ -985,7 +1017,7 @@ function renderDashboard() {
   var tones = ['navy', 'cyan', 'teal', 'blue', 'cyan', 'navy'];
   var icons = ['#', 'W', 'T', '\u20B9', '%', '\u03A3'];
   kpis.innerHTML = STAT_DEFS.map(function (d, i) {
-    return kpiCardHtml({ key: d[0], label: d[1], value: d[2](tot[d[0]]), sub: month ? monthLabel(month) : 'All months', icon: icons[i], tone: tones[i] });
+    return kpiCardHtml({ key: d[0], label: d[1], value: d[2](tot[d[0]]), sub: periodText(), icon: icons[i], tone: tones[i] });
   }).join('');
 
   /* 2. from-station cards */
@@ -1016,11 +1048,14 @@ function renderStationCards(rows) {
     .filter(function (g) { return !q || g.name.toLowerCase().indexOf(q) >= 0; })
     .sort(function (x, y) { return y.a.final - x.a.final || x.name.localeCompare(y.name); });
   if (!list.length) { box.innerHTML = '<div class="muted small">No station found.</div>'; return; }
+  var rowDefs = [['rrs', 'Total RRs', fmtInt], ['wagons', 'Total Wagons', fmtInt], ['weight', 'Weight Charged (T)', fmtNum],
+    ['basic', 'Basic Freight', fmtINR], ['gst', 'GST', fmtINR]];
   box.innerHTML = list.map(function (g) {
     return '<button type="button" class="card stn-card" data-station="' + esc(g.name) + '">' +
       '<div class="stn-card-head"><span class="stn-name">' + esc(g.name) + '</span><span class="stn-open">View &rsaquo;</span></div>' +
-      '<div class="stn-stats">' + STAT_DEFS.map(function (d) {
-        return '<div class="stn-stat"><span class="stn-stat-l">' + esc(d[1]) + '</span><span class="stn-stat-v">' + esc(d[2](g.a[d[0]])) + '</span></div>';
+      '<div class="stn-total"><span class="stn-total-l">Total Freight</span><span class="stn-total-v">' + esc(fmtINR(g.a.final)) + '</span></div>' +
+      '<div class="stn-rows">' + rowDefs.map(function (d) {
+        return '<div class="stn-row"><span class="stn-row-l">' + esc(d[1]) + '</span><span class="stn-row-v">' + esc(d[2](g.a[d[0]])) + '</span></div>';
       }).join('') + '</div></button>';
   }).join('');
 }
@@ -1050,13 +1085,16 @@ var STAT_HEADS = '<th class="num">RRs</th><th class="num">Wagons</th><th class="
 function renderStationModal() {
   var st = state.stn;
   if (!st) return;
-  var rows = (state.registers || []).filter(function (r) { return String(r.station_from || '(not set)') === st.station || (!r.station_from && st.station === '(not set)'); });
+  var rows = (state.registers || []).filter(function (r) {
+    if (state.dashFY && fyOf(r.period_from) !== state.dashFY) return false;
+    return String(r.station_from || '(not set)') === st.station;
+  });
   var body = $('stnModalBody');
   var back = $('stnBack');
   if (!st.month) {
     /* month-wise */
     back.classList.add('hidden');
-    $('stnModalTitle').textContent = 'From Station: ' + st.station + ' \u00B7 Month wise';
+    $('stnModalTitle').textContent = 'From Station: ' + st.station + (state.dashFY ? ' \u00B7 ' + fyLabel(state.dashFY) : '') + ' \u00B7 Month wise';
     var byMonth = groupRows(rows, function (r) { return r.period_from; });
     var keys = Array.from(byMonth.keys()).sort().reverse();
     body.innerHTML = statCardsHtml(aggRows(rows)) +
@@ -1250,7 +1288,7 @@ function exportPdf() {
       : (monthLabel(periods[0]) + ' to ' + monthLabel(periods[periods.length - 1]));
 
     var html = '<div class="p-head">' +
-      '<div class="p-title">Outward Freight Register</div>' +
+      '<div class="p-title">OUTWARD FREIGHT DETAILS - RAJKOT DIVISION</div>' +
       '<div class="p-meta"><strong>Division:</strong> ' + esc(divs.join(', ')) +
         ' &nbsp;|&nbsp; <strong>Period:</strong> ' + esc(periodText) +
         ' &nbsp;|&nbsp; <strong>No. of RRs:</strong> ' + fmtInt(rows.length) + '</div>' +
@@ -1316,6 +1354,13 @@ function bindCoreEvents() {
     btn.addEventListener('click', function () { switchTab(btn.getAttribute('data-tab')); });
   });
 
+  if ($('fDashFY')) {
+    $('fDashFY').addEventListener('change', function () {
+      state.dashFY = $('fDashFY').value || '';
+      populateDashMonths();
+      renderDashboard();
+    });
+  }
   if ($('fDashMonth')) {
     $('fDashMonth').addEventListener('change', function () {
       state.dashMonth = $('fDashMonth').value || '';
@@ -1378,7 +1423,34 @@ function bindCoreEvents() {
   });
 }
 
+function applyTheme(t) {
+  document.documentElement.setAttribute('data-theme', t);
+  try { localStorage.setItem('freight_theme', t); } catch (e) {}
+  document.querySelectorAll('.theme-toggle').forEach(function (b) {
+    b.textContent = t === 'dark' ? '\u2600 Light' : '\u263E Dark';
+  });
+}
+function initTheme() {
+  var t = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  applyTheme(t);
+  document.querySelectorAll('.theme-toggle').forEach(function (b) {
+    b.addEventListener('click', function () {
+      applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+    });
+  });
+}
+function initSplash() {
+  var sp = $('splash');
+  if (!sp) return;
+  setTimeout(function () {
+    sp.classList.add('out');
+    setTimeout(function () { if (sp.parentNode) sp.parentNode.removeChild(sp); }, 600);
+  }, 3000);
+}
+
 function init() {
+  initTheme();
+  initSplash();
   loadSavedFilters();
   boot();
 }

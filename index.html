@@ -4,17 +4,33 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <title>Freight Register Dashboard</title>
+  <title>Outward Freight Details - Rajkot Division</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="img/logo.png">
+  <script>try{var t=localStorage.getItem("freight_theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
   <style id="pageStyle"></style>
 </head>
 <body>
 
+<!-- ===================== SPLASH (3 seconds) ===================== -->
+<div id="splash" class="splash" aria-hidden="true">
+  <div class="splash-inner">
+    <div class="splash-logo"><img src="img/logo.png" alt="" onerror="this.style.display='none'"></div>
+    <h1 class="splash-title">OUTWARD FREIGHT DETAILS</h1>
+    <div class="splash-division">RAJKOT DIVISION</div>
+    <div class="splash-dept">COMMERCIAL DEPARTMENT (GOODS)</div>
+    <div class="credit-pill">Designed and Developed By <span class="credit-name">Gaurang Thakker, CGS</span></div>
+    <div class="splash-bar"><span></span></div>
+  </div>
+</div>
+
 <!-- ===================== FIRST-RUN SETUP ===================== -->
 <div id="setupView" class="auth-view hidden">
+  <button type="button" class="theme-toggle theme-fab" aria-label="Switch light / dark theme"></button>
   <div class="auth-card">
-    <div class="auth-logo">FR</div>
-    <h1>Freight Register Dashboard</h1>
+    <img class="auth-logo-img" src="img/logo.png" alt="Indian Railways" onerror="this.style.display='none'">
+    <h1 class="auth-title">OUTWARD FREIGHT DETAILS - RAJKOT DIVISION</h1>
+    <p class="credit-line">Designed and Developed By <span class="credit-name">Gaurang Thakker, CGS</span></p>
     <p class="auth-sub">First-time setup &mdash; paste your Supabase project details (done once, saved in this browser).</p>
     <form id="setupForm" autocomplete="off">
       <label for="setupUrl">Supabase Project URL</label>
@@ -31,10 +47,12 @@
 
 <!-- ===================== LOGIN ===================== -->
 <div id="loginView" class="auth-view hidden">
+  <button type="button" class="theme-toggle theme-fab" aria-label="Switch light / dark theme"></button>
   <div class="auth-card">
-    <div class="auth-logo">FR</div>
-    <h1>Freight Register Dashboard</h1>
-    <p class="auth-sub">Railway Outward Freight Register &middot; FOIS monthly data</p>
+    <img class="auth-logo-img" src="img/logo.png" alt="Indian Railways" onerror="this.style.display='none'">
+    <h1 class="auth-title">OUTWARD FREIGHT DETAILS - RAJKOT DIVISION</h1>
+    <p class="credit-line">Designed and Developed By <span class="credit-name">Gaurang Thakker, CGS</span></p>
+    <p class="auth-sub">Commercial Department (Goods)</p>
     <form id="loginForm" autocomplete="on">
       <label for="loginEmail">Email</label>
       <input id="loginEmail" type="email" placeholder="you@email.com" required autocomplete="username" spellcheck="false">
@@ -51,13 +69,14 @@
 <div id="appView" class="hidden">
   <header class="topbar">
     <div class="brand">
-      <div class="brand-logo">FR</div>
+      <img class="brand-logo-img" src="img/logo.png" alt="Indian Railways" onerror="this.style.display='none'">
       <div>
-        <div class="brand-title">Freight Register Dashboard</div>
-        <div class="brand-sub">Outward Freight Register &middot; FOIS monthly data</div>
+        <div class="brand-title">OUTWARD FREIGHT DETAILS - RAJKOT DIVISION</div>
+        <div class="brand-sub">Designed and Developed By <span class="credit-name">Gaurang Thakker, CGS</span></div>
       </div>
     </div>
     <div class="topbar-right">
+      <button type="button" class="theme-toggle" aria-label="Switch light / dark theme"></button>
       <span id="userChip" class="user-chip"></span>
       <button type="button" class="btn btn-ghost" id="btnLogout">Logout</button>
     </div>
@@ -77,13 +96,19 @@
     <section id="tabDashboard" class="tab-panel">
       <div class="dash-hero">
         <div>
-          <div class="dash-eyebrow">Railway Outward Freight Register &middot; FOIS</div>
-          <h1 class="dash-title">Dashboard</h1>
-          <p class="dash-sub" id="dashSubtitle">Monthly freight overview at a glance</p>
+          <div class="dash-eyebrow">Rajkot Division &middot; Commercial Department (Goods)</div>
+          <h1 class="dash-title">Outward Freight Dashboard</h1>
+          <p class="dash-sub" id="dashSubtitle">Station-wise freight overview</p>
         </div>
-        <div class="dash-month">
-          <label for="fDashMonth">Month</label>
-          <select id="fDashMonth"></select>
+        <div class="dash-filters">
+          <div class="dash-month">
+            <label for="fDashFY">F.Y.</label>
+            <select id="fDashFY"></select>
+          </div>
+          <div class="dash-month">
+            <label for="fDashMonth">Month</label>
+            <select id="fDashMonth"></select>
+          </div>
         </div>
       </div>
 
@@ -127,6 +152,10 @@
           <button type="button" class="btn btn-sm" id="btnResetFilters">Reset filters</button>
         </div>
         <div class="filter-grid">
+          <div class="field">
+            <label for="fFY">F.Y.</label>
+            <select id="fFY"></select>
+          </div>
           <div class="field">
             <label for="fPeriod">Month</label>
             <select id="fPeriod"></select>
