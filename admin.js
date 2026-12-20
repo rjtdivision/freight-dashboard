@@ -387,6 +387,123 @@ async function deleteBatch(id) {
   }
 }
 
+/* ============================== USERS (ADMIN) ============================== */
+var USER_ROLE_LABEL = { admin: 'Admin', viewer: 'Staff' };
+
+function friendlyUserError(err) {
+  var m = (err && err.message) ? err.message : String(err);
+  if (/Only an admin|Sirf admin/i.test(m)) return 'Only an admin can manage users';
+  if (/already exists/i.test(m)) return 'A user with this email already exists';
+  if (/valid email/i.test(m)) return 'Please enter a valid email address';
+  if (/at least 8/i.test(m)) return 'Password must be at least 8 characters';
+  if (/Password must be/i.test(m)) return 'Password must be at least 8 characters';
+  if (/Role must be/i.test(m)) return 'Role must be admin or viewer';
+  if (/cannot (delete|remove) your own/i.test(m)) return 'You cannot remove your own account';
+  if (/At least one admin/i.test(m)) return 'At least one admin account must remain';
+  if (/User not found/i.test(m)) return 'User not found';
+  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Network problem — check your internet connection and try again';
+  return m;
+}
+
+async function loadUsers() {
+  var body = $('usersBody');
+  if (!body || !state.sb) return;
+  body.innerHTML = '<tr><td colspan="6" class="muted small">Loading users...</td></tr>';
+  if ($('usersEmpty')) $('usersEmpty').classList.add('hidden');
+  try {
+    var res = await state.sb.rpc('admin_list_users');
+    if (res.error) throw res.error;
+    state.users = Array.isArray(res.data) ? res.data : [];
+    renderUsers();
+  } catch (err) {
+    state.users = [];
+    body.innerHTML = '<tr><td colspan="6" class="msg error">' + esc(friendlyUserError(err)) + '</td></tr>';
+  }
+}
+
+function renderUsers() {
+  var body = $('usersBody'), empty = $('usersEmpty');
+  if (!body) return;
+  var list = state.users || [];
+  if (!list.length) {
+    body.innerHTML = '';
+    if (empty) empty.classList.remove('hidden');
+    return;
+  }
+  if (empty) empty.classList.add('hidden');
+  body.innerHTML = list.map(function (u) {
+    var isSelf = u.user_id === state.userId;
+    var roleLabel = USER_ROLE_LABEL[u.role] || u.role || '';
+    return '<tr>' +
+      '<td>' + esc(u.email || '') + (isSelf ? ' <span class="badge badge-new">you</span>' : '') + '</td>' +
+      '<td><span class="badge ' + (u.role === 'admin' ? 'badge-admin' : 'badge-shared') + '">' + esc(roleLabel) + '</span></td>' +
+      '<td>' + (u.is_active ? 'Active' : 'Inactive') + '</td>' +
+      '<td class="small">' + esc(dtTime(u.created_at)) + '</td>' +
+      '<td class="small">' + esc(u.last_sign_in_at ? dtTime(u.last_sign_in_at) : 'Never') + '</td>' +
+      '<td>' + (isSelf ? '' : '<button class="btn btn-sm btn-danger-ghost" data-user-del="' + esc(u.user_id) + '">Remove</button>') + '</td>' +
+      '</tr>';
+  }).join('');
+}
+
+function generatePassword() {
+  var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+  var out = '';
+  var arr = new Uint32Array(10);
+  if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(arr);
+  else for (var i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 4294967296);
+  for (var j = 0; j < 10; j++) out += chars.charAt(arr[j] % chars.length);
+  $('newUserPassword').value = out;
+  $('newUserPassword').focus();
+  $('newUserPassword').select();
+}
+
+async function createUser() {
+  var email = $('newUserEmail').value.trim();
+  var password = $('newUserPassword').value;
+  var role = $('newUserRole').value;
+  var msg = $('userMsg');
+  msg.className = 'msg';
+  msg.textContent = '';
+  if (!email) { msg.textContent = 'Please enter an email address'; msg.className = 'msg error'; return; }
+  if (password.length < 8) { msg.textContent = 'Password must be at least 8 characters'; msg.className = 'msg error'; return; }
+  var btn = $('btnCreateUser');
+  btn.disabled = true;
+  btn.textContent = 'Creating...';
+  try {
+    var res = await state.sb.rpc('admin_create_user', { p_email: email, p_password: password, p_role: role });
+    if (res.error) throw res.error;
+    var data = res.data || {};
+    msg.textContent = 'User created: ' + (data.email || email) + ' (' + (USER_ROLE_LABEL[data.role] || role) + '). Share this password with them: ' + password;
+    msg.className = 'msg ok';
+    $('newUserEmail').value = '';
+    $('newUserPassword').value = '';
+    $('newUserRole').value = 'viewer';
+    await loadUsers();
+    showToast('User created', 'ok');
+  } catch (err) {
+    msg.textContent = friendlyUserError(err);
+    msg.className = 'msg error';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Create user';
+  }
+}
+
+async function deleteUser(id) {
+  var u = (state.users || []).filter(function (x) { return x.user_id === id; })[0];
+  var label = u ? u.email : 'this user';
+  if (!confirm('Remove access for ' + label + '? They will no longer be able to sign in. Continue?')) return;
+  showToast('Removing user...', 'info');
+  try {
+    var res = await state.sb.rpc('admin_delete_user', { p_user_id: id });
+    if (res.error) throw res.error;
+    showToast('User removed', 'ok');
+    await loadUsers();
+  } catch (err) {
+    showToast('Could not remove user: ' + friendlyUserError(err), 'error');
+  }
+}
+
 /* ============================== EVENT BINDINGS ============================== */
 function bindAdminEvents() {
   bindUploadEvents();
@@ -472,6 +589,15 @@ function bindAdminEvents() {
   $('batchesBody').addEventListener('click', function (e) {
     var btn = e.target && e.target.closest ? e.target.closest('[data-batch-del]') : null;
     if (btn) deleteBatch(btn.getAttribute('data-batch-del'));
+  });
+
+  /* ---- users tab ---- */
+  if ($('btnCreateUser')) $('btnCreateUser').addEventListener('click', createUser);
+  if ($('btnRefreshUsers')) $('btnRefreshUsers').addEventListener('click', loadUsers);
+  if ($('btnGenPassword')) $('btnGenPassword').addEventListener('click', generatePassword);
+  if ($('usersBody')) $('usersBody').addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('[data-user-del]') : null;
+    if (btn) deleteUser(btn.getAttribute('data-user-del'));
   });
 
   /* ---- modal close buttons ---- */

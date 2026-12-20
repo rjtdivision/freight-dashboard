@@ -22,7 +22,8 @@ freight-dashboard/
 │   ├── 01_schema.sql           # tables, indexes, view
 │   ├── 02_rls.sql              # users/roles, RLS, security, keepalive RPC
 │   ├── 03_import.sql           # import / delete RPCs (admin only)
-│   └── 04_seed.sql             # charge codes + 46 columns registry
+│   ├── 04_seed.sql             # charge codes + 46 columns registry
+│   └── 05_users.sql            # admin-only user management RPCs (Users tab)
 ├── .github/workflows/keepalive.yml   # Supabase free project ko pause hone se bachata hai
 └── README.md
 ```
@@ -38,7 +39,7 @@ freight-dashboard/
 2. Name: `freight-dashboard` (kuch bhi), **Database Password** likhkar safe rakhein, Region: **South Asia (Mumbai)** ya **Southeast Asia (Singapore)**
 3. **Create new project** → 1–2 minute wait
 
-### 1.2 Chaar SQL files chalayein (isi order me)
+### 1.2 Paanch SQL files chalayein (isi order me)
 Left sidebar → **SQL Editor** → **New query** → file ka poora content paste karein → **Run** (Ctrl+Enter).
 
 | Order | File | Kya banata hai |
@@ -47,6 +48,7 @@ Left sidebar → **SQL Editor** → **New query** → file ka poora content past
 | 2 | `supabase/02_rls.sql` | `app_users`, roles, RLS policies, grants, keepalive RPC |
 | 3 | `supabase/03_import.sql` | `import_freight_batch` + `delete_freight_batch` RPC |
 | 4 | `supabase/04_seed.sql` | charge categories, 21 charge codes, 46 column registry rows |
+| 5 | `supabase/05_users.sql` | admin-only user management RPCs (app ke **Users** tab ke liye) |
 
 Har baar **"Success. No rows returned"** aana chahiye. (Inhe dobara chalane par bhi kuch kharab nahi hota — idempotent hain.)
 
@@ -63,21 +65,20 @@ values ('<PASTE-UUID>', 'rjtdivision@gmail.com', 'admin')
 on conflict (user_id) do update set role = 'admin', is_active = true;
 ```
 
-### 1.4 Staff users add karna (jitne bhi log dekhenge)
-Har staff ke liye:
-1. **Authentication → Users → Add user → Create new user** → email + password → **Auto Confirm User** tick → Create
-2. Us user ka **UID** copy karein
-3. **SQL Editor** me:
+### 1.4 Staff users add karna (ab app ke andar se)
+`05_users.sql` chalane ke baad Supabase Dashboard me user banane ki zaroorat nahi:
 
-```sql
-insert into public.app_users (user_id, email)
-values ('<STAFF-UUID>', 'staff@example.com');
-```
+1. App me **admin email/password** se login karein
+2. **Users** tab kholein (sirf admin ko dikhta hai)
+3. Email, password (**Generate** button se random password bhi mil jata hai), aur Role chunein:
+   - **Staff (view only)** — sirf report dekh sakta hai
+   - **Admin (full access)** — upload/delete/users sab kar sakta hai
+4. **Create user** dabayein — account turant chalu ho jata hai; email + password us person ko de dein
+5. Kisi ka access hatana ho to us row par **Remove** dabayein (apna account remove nahi ho sakta, aur kam se kam ek admin bacha rehta hai)
 
-(`role` default `viewer` hai — sirf dekh sakta hai, upload nahi kar sakta.)
+*Purana manual tareeka (zarurat pade to):* **Authentication → Users → Add user** → UID copy karke `insert into public.app_users (user_id, email) values ('<UUID>', 'staff@example.com');`
 
-- **Access hatana ho:** `update public.app_users set is_active = false where email = 'staff@example.com';`
-- **Password bhool gaye:** Supabase Dashboard → Authentication → Users → us user par click → password reset / naya password set karne ka option use karein.
+- **Password bhool gaye:** admin us user ko Remove karke naya bana de (ya Supabase Dashboard → Authentication → Users se password reset karein).
 
 ### 1.5 Public signup band karein (zaroori)
 **Authentication** → **Sign In / Providers** (ya **Providers → Email**) → **"Allow new users to sign up"** ko **OFF** karein → Save.
@@ -96,7 +97,7 @@ Iske baad naya account sirf aap dashboard se bana sakte hain. Upar ke `app_users
     key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6...'
   };
   ```
-- **Tareeka B (bina file badle):** site khulne par pehli baar "Supabase Project URL / anon key" ka screen aayega → paste karein → **Save & Continue**. Ye usi browser me yaad rehta hai. Baad me badalna ho to login screen ke neeche **"Supabase connection setup"** link.
+- **Tareeka B (fallback):** `config.js` khaali ho to site khulne par pehli baar "Supabase Project URL / anon key" ka screen aata hai → paste karein → **Save & Continue**. Normal users ko koi setup link nahi dikhta; URL/key badalni ho to `config.js` update karke upload karein.
 
 ---
 
@@ -133,18 +134,19 @@ Bas! Yahoo address kholkar admin email/password se login karein.
 1. Login → **Upload CSV** tab
 2. FOIS **Outward Freight Register** CSV (jaise `MisOwtdFrgtRgtr.csv`) drag-drop ya **Choose CSV file**
 3. Preview check karein: Division, Period, RR rows, charge items, kitne `TOTAL` rows skip honge, aur GRAND TOTAL se match
-4. **Import karein** → totals GRAND TOTAL se verify hote hain:
+4. **Import ... rows** → totals GRAND TOTAL se verify hote hain:
    - Sab match → green "Import successful ✓"
    - Kuch mismatch (jaise koi row adhoori) → import phir bhi hota hai par warnings dikhti hain
    - Koi technical error → **kuch bhi save nahi hota** (poora rollback)
+4. **Users** tab → naye staff/admin accounts page se hi banae/hataye (email + password + role)
 5. **Months** tab me imported months ki list; galat file ho to **Delete** (admin only)
 
 - **Correction file:** usi month/division/paid type/data basis ki nayi file dobara upload kar dein — purana import apne aap **replace** ho jata hai.
-- **Same content wali file dusri division me:** error aayega ("Ye hi file pehle se ... me import hai") — pehle purana delete karein ya sahi file upload karein.
+- **Same content wali file dusri division me:** error aayega ("This same file (identical content) is already imported in ...") — pehle purana delete karein ya sahi file upload karein.
 
 ### Sab staff — report dekhna aur download karna
 1. Login → **Report** tab
-2. **Filters:** Month, Division, RR Date from/to, From/To station, Commodity, Consignee, Payment mode, Final freight min/max, aur Search (RR no, commodity, station, consignee, invoice, ePayment ID)
+2. **Filters:** Month, RR Date from/to, From/To station, Commodity, Consignee, Payment mode, Final freight min/max, aur Search (RR no, commodity, station, consignee, invoice, ePayment ID)
 3. Summary cards filter ke hisaab se turant totals dikhate hain (records, weight, basic, other charges, rebate, total freight, GST, final freight)
 4. **Columns** button → left se columns tick karein, right me drag karke order badlein → **Apply columns**
    - Naya charge code pehli baar aaye to list me **NEW** badge ke saath dikhega
@@ -176,6 +178,7 @@ Bas! Yahoo address kholkar admin email/password se login karein.
 |---|---|---|---|
 | Data padhna | ❌ | ✅ | ✅ |
 | Upload / delete month | ❌ | ❌ | ✅ (RPC se) |
+| Users banana / hatana | ❌ | ❌ | ✅ (Users tab, RPC se) |
 | Tables me direct likhna | ❌ | ❌ | ❌ (koi write policy nahi) |
 | Templates | ❌ | apne + shared padhe, apne bana/badle | sab |
 | `raw_payload` dekhna | ❌ | ❌ (view me nahi hai) | ❌ (view me nahi hai) |
@@ -191,19 +194,20 @@ Bas! Yahoo address kholkar admin email/password se login karein.
 
 | Dikhta kya hai | Kya karein |
 |---|---|
-| Pehli baar "Supabase Project URL" ka screen | Normal hai — `config.js` khaali hai. URL + anon key paste karein (Step 1.7) |
-| "Email ya password galat hai" | Email/password check karein; user Supabase → Authentication → Users me hai? |
-| "Email confirm nahi hua" | Dashboard → Authentication → Users → user → confirm, ya naya user "Auto Confirm User" tick karke banayein |
-| "Is account ko access nahi hai" | Us user ka `app_users` row missing hai — Step 1.3 / 1.4 wali insert chalayein, phir dobara login |
-| "Data load fail: permission denied ..." | Chaar SQL files order me poori chali hain? Khaas kar `02_rls.sql` |
-| "Sirf admin data import kar sakta hai" | Ye account admin nahi hai — `app_users` me `role = 'admin'` karein |
-| "Header row nahi mila (jis row me RR NUMBER column ho)" | Ye FOIS Outward Freight Register CSV nahi hai, ya galat file hai |
-| "File ke header block se Division / From Date / To Date nahi mile" | File ki line 2 me `[ Dvsn: ..., From Date: ..., To Date: ... ]` hona chahiye |
-| Excel par "Excel library load nahi hui" | Internet/CDN block hai — page reload karein; ad-blocker band karein |
+| First-time "Supabase Project URL" screen | Normal hai — sirf tab jab `config.js` khaali ho. URL + anon key paste karein (Step 1.7) |
+| "Incorrect email or password" | Email/password check karein; user `Users` tab / Supabase → Authentication → Users me hai? |
+| "Email not confirmed ..." | `Users` tab se user Remove karke dobara banayein (naya account confirmed banta hai) |
+| "This account does not have access ..." | Us user ka `app_users` row missing hai — admin **Users** tab se account banaye |
+| "Failed to load data: permission denied ..." | Paanch SQL files order me poori chali hain? Khaas kar `02_rls.sql` aur `05_users.sql` |
+| "Only an admin can import data" | Ye account admin nahi hai — `Users` tab se role Admin karein (ya naya admin account banayein) |
+| "Only an admin can manage users" | `Users` tab sirf admin ke liye hai; `05_users.sql` chal chuka hai? |
+| "Header row not found (a row containing the \"RR NUMBER\" column)" | Ye FOIS Outward Freight Register CSV nahi hai, ya galat file hai |
+| "Division / From Date / To Date not found in the file header" | File ki line 2 me `[ Dvsn: ..., From Date: ..., To Date: ... ]` hona chahiye |
+| "Excel library failed to load" | Internet/CDN block hai — page reload karein; ad-blocker band karein |
 | PDF me columns nahi dikh rahe / sab dikh rahe hain | PDF me wahi columns aate hain jo **Columns** me selected hain. Print dialog me margins "Default" rakhein |
-| Site khulti hi nahi / "connection nahi bana" | Supabase project pause ho sakta hai — Supabase Dashboard → Restore project; Keepalive workflow chalayein |
+| Site khulti hi nahi / "Could not connect to Supabase" | Supabase project pause ho sakta hai — Supabase Dashboard → Restore project; Keepalive workflow chalayein |
 | Logout karke dusra staff login kare to columns/filters kaise reset karein? | Columns/filters us browser me rehte hain (browser settings hain, account ke saath nahi). "Reset filters" aur Columns → "Reset to default" |
-| URL/key badalna ho | Login screen → "Supabase connection setup" (ya `config.js` update karke push) |
+| URL/key badalna ho | `config.js` update karke GitHub par upload karein |
 
 ---
 
@@ -211,4 +215,4 @@ Bas! Yahoo address kholkar admin email/password se login karein.
 - Pure functions `core.js` me hain (Node me test ho sakti hain): `parseCsv`, `parseRegisterFile`, `mapHeaderColumns`, `buildPayload`.
 - Koi build step / bundler nahi. CDN: `@supabase/supabase-js@2.49.4` (UMD) aur SheetJS `xlsx-0.20.3`.
 - Verified against sample Nov 2026 RJT file: 649 RR rows, 726 non-zero charge items, 38 summary rows skipped, totals — Basic ₹1,70,26,89,080.35 · Other ₹6,63,16,460.13 · Rebate ₹1,20,93,571.32 · Total ₹1,75,69,37,815.00 · GST ₹7,23,21,358.00 · Final ₹1,82,92,59,173.00 · Weight 9,19,714.80 T.
-- SQL files ko real Postgres (PGlite) par test kiya gaya hai: RLS/roles (anon/viewer/admin), atomic import, replace-on-reupload, rollback, naya charge code (bina DDL), delete cascade — 75 assertions pass. UI jsdom + real SheetJS par test ki gayi: 143 assertions pass (filters, sort, column picker, templates, CSV/Excel/PDF, upload, months, viewer restrictions).
+- SQL files ko real Postgres (PGlite) par test kiya gaya hai: RLS/roles (anon/viewer/admin), atomic import, replace-on-reupload, rollback, naya charge code (bina DDL), delete cascade, admin user create/list/delete — 96 assertions pass. UI jsdom + real SheetJS par test ki gayi: 168 assertions pass (filters, sort, column picker, templates, CSV/Excel/PDF, upload, months, Users tab, viewer restrictions).

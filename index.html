@@ -43,8 +43,7 @@
       <div id="loginMsg" class="msg"></div>
       <button type="submit" class="btn btn-primary btn-block" id="loginBtn">Login</button>
     </form>
-    <p class="auth-note">New accounts are created by the admin (via Supabase Dashboard). For access, contact <strong>rjtdivision@gmail.com</strong>.</p>
-    <button type="button" class="link-btn" id="btnLinkSetup">Supabase connection setup</button>
+    <p class="auth-note">New accounts are created by the admin. For access, contact <strong>rjtdivision@gmail.com</strong>.</p>
   </div>
 </div>
 
@@ -68,6 +67,7 @@
     <button type="button" class="tab-btn active" data-tab="report">Report</button>
     <button type="button" class="tab-btn admin-only hidden" data-tab="upload">Upload CSV</button>
     <button type="button" class="tab-btn" data-tab="months">Months</button>
+    <button type="button" class="tab-btn admin-only hidden" data-tab="users">Users</button>
   </nav>
 
   <main class="main">
@@ -228,6 +228,70 @@
         <div id="batchesEmpty" class="empty-state hidden">
           <h3>No data imported yet</h3>
           <p>The admin can import the first monthly file from the "Upload CSV" tab.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== USERS TAB (ADMIN) ===================== -->
+    <section id="tabUsers" class="tab-panel hidden">
+      <div class="card">
+        <div class="card-head">
+          <h2>Create user</h2>
+          <span class="badge badge-admin">Admin only</span>
+        </div>
+        <p class="muted small">
+          Create a login for staff or another admin. The new account works immediately &mdash;
+          share the email and password with the person.
+        </p>
+        <div class="user-form">
+          <div class="field">
+            <label for="newUserEmail">Email</label>
+            <input type="email" id="newUserEmail" placeholder="staff@example.com" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="field">
+            <label for="newUserPassword">Password</label>
+            <div class="inline-row">
+              <input type="text" id="newUserPassword" placeholder="At least 8 characters" autocomplete="new-password" spellcheck="false">
+              <button type="button" class="btn btn-sm" id="btnGenPassword">Generate</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="newUserRole">Role</label>
+            <select id="newUserRole">
+              <option value="viewer">Staff (view only)</option>
+              <option value="admin">Admin (full access)</option>
+            </select>
+          </div>
+          <div class="field user-form-action">
+            <button type="button" class="btn btn-primary" id="btnCreateUser">Create user</button>
+          </div>
+        </div>
+        <div id="userMsg" class="msg"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Existing users</h2>
+          <button type="button" class="btn btn-sm" id="btnRefreshUsers">Refresh</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table users-table">
+            <thead>
+              <tr>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th>Created</th>
+                <th>Last sign-in</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="usersBody"></tbody>
+          </table>
+        </div>
+        <div id="usersEmpty" class="empty-state hidden">
+          <h3>No users found</h3>
+          <p>Create the first user using the form above.</p>
         </div>
       </div>
     </section>

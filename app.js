@@ -34,7 +34,7 @@ var state = {
   registers: [], itemsByReg: new Map(), registry: [], codes: [], batches: [], templates: [],
   columns: [], filters: Object.assign({}, EMPTY_FILTERS),
   sort: { key: 'rr_date', dir: 'desc' }, page: 1, filtered: [], parsedUpload: null,
-  colDraft: [], loadingCount: 0
+  users: [], colDraft: [], loadingCount: 0
 };
 
 function $(id) { return document.getElementById(id); }
@@ -117,14 +117,15 @@ function showView(name) {
 }
 
 function switchTab(name) {
-  if (name === 'upload' && !state.isAdmin) name = 'report';
+  if ((name === 'upload' || name === 'users') && !state.isAdmin) name = 'report';
   document.querySelectorAll('.tab-btn').forEach(function (b) {
     b.classList.toggle('active', b.getAttribute('data-tab') === name);
   });
-  ['report', 'upload', 'months'].forEach(function (t) {
+  ['report', 'upload', 'months', 'users'].forEach(function (t) {
     var el = $('tab' + t.charAt(0).toUpperCase() + t.slice(1));
     if (el) el.classList.toggle('hidden', t !== name);
   });
+  if (name === 'users' && typeof loadUsers === 'function') loadUsers();
 }
 
 /* ------------------------------ auth ------------------------------ */
@@ -169,7 +170,7 @@ async function handleLogin(e) {
   var email = $('loginEmail').value.trim(), password = $('loginPassword').value;
   var btn = $('loginBtn');
   if (!email || !password) { setLoginMsg('Please enter both email and password', true); return; }
-  if (!state.sb) { setLoginMsg('Not connected to Supabase — reload the page or check "Supabase connection setup"', true); return; }
+  if (!state.sb) { setLoginMsg('Not connected to Supabase — reload the page and try again', true); return; }
   btn.disabled = true;
   var oldText = btn.textContent;
   btn.textContent = 'Signing in...';
@@ -232,7 +233,9 @@ async function onLoggedIn(session) {
 async function handleLogout() {
   try { await state.sb.auth.signOut(); } catch (e) {}
   state.registers = []; state.itemsByReg = new Map(); state.filtered = [];
-  state.batches = []; state.templates = []; state.parsedUpload = null; state.columns = [];
+  state.batches = []; state.templates = []; state.parsedUpload = null; state.columns = []; state.users = [];
+  if ($('usersBody')) $('usersBody').innerHTML = '';
+  if ($('userMsg')) { $('userMsg').textContent = ''; $('userMsg').className = 'msg'; }
   showView('login');
 }
 
@@ -849,13 +852,15 @@ function bindCoreEvents() {
   $('loginForm').addEventListener('submit', handleLogin);
   $('setupForm').addEventListener('submit', handleSetupSave);
   $('btnLogout').addEventListener('click', handleLogout);
-  $('btnLinkSetup').addEventListener('click', function () {
-    var cfg = loadCfg();
-    $('setupUrl').value = cfg.url || '';
-    $('setupKey').value = cfg.key || '';
-    $('setupMsg').textContent = '';
-    showView('setup');
-  });
+  if ($('btnLinkSetup')) {
+    $('btnLinkSetup').addEventListener('click', function () {
+      var cfg = loadCfg();
+      $('setupUrl').value = cfg.url || '';
+      $('setupKey').value = cfg.key || '';
+      $('setupMsg').textContent = '';
+      showView('setup');
+    });
+  }
   $('btnSetupBack').addEventListener('click', function () { showView('login'); });
 
   document.querySelectorAll('.tab-btn').forEach(function (btn) {
