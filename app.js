@@ -214,6 +214,7 @@ function enhanceSmartSelect(sel) {
   });
   list.addEventListener('mousedown', function (e) { e.preventDefault(); });
   list.addEventListener('click', function (e) {
+    e.stopPropagation();
     var opt = e.target && e.target.closest ? e.target.closest('.smart-opt') : null;
     if (opt) pick(opt.getAttribute('data-val'));
   });
@@ -341,15 +342,16 @@ function showView(name) {
 }
 
 function switchTab(name) {
-  if ((name === 'upload' || name === 'users') && !state.isAdmin) name = 'dashboard';
+  if ((name === 'upload' || name === 'months' || name === 'users') && !state.isAdmin) name = 'dashboard';
   document.querySelectorAll('.tab-btn').forEach(function (b) {
     b.classList.toggle('active', b.getAttribute('data-tab') === name);
   });
-  ['dashboard', 'report', 'upload', 'users'].forEach(function (t) {
+  ['dashboard', 'report', 'upload', 'months', 'users'].forEach(function (t) {
     var el = $('tab' + t.charAt(0).toUpperCase() + t.slice(1));
     if (el) el.classList.toggle('hidden', t !== name);
   });
   if (name === 'dashboard') renderDashboard();
+  if (name === 'months' && typeof renderBatches === 'function') renderBatches();
   if (name === 'users' && typeof loadUsers === 'function') loadUsers();
 }
 

@@ -74,6 +74,7 @@
     <button type="button" class="tab-btn active" data-tab="dashboard">Dashboard</button>
     <button type="button" class="tab-btn" data-tab="report">Report</button>
     <button type="button" class="tab-btn admin-only hidden" data-tab="upload">Upload CSV</button>
+    <button type="button" class="tab-btn admin-only hidden" data-tab="months">Months</button>
     <button type="button" class="tab-btn admin-only hidden" data-tab="users">Users</button>
   </nav>
 
@@ -259,6 +260,43 @@
         Uploading a file for the same month (Division + From Date + Paid type + Data basis) again will automatically
         replace the previous import &mdash; simply upload the corrected file.
       </p>
+    </section>
+
+    <!-- ===================== MONTHS TAB (ADMIN) ===================== -->
+    <section id="tabMonths" class="tab-panel hidden">
+      <div class="card">
+        <div class="card-head">
+          <h2>Imported months</h2>
+          <span class="badge badge-admin">Admin only</span>
+        </div>
+        <p class="muted small">
+          All imported monthly files. Uploading a corrected file for the same month replaces the old import
+          automatically; use <strong>Delete</strong> to remove a month's data completely.
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Month</th>
+                <th>Division</th>
+                <th>Paid / Data</th>
+                <th>File</th>
+                <th class="num">No. of RRs</th>
+                <th class="num">Charge items</th>
+                <th class="num">Basic Freight</th>
+                <th class="num">Final Freight</th>
+                <th>Imported at</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="batchesBody"></tbody>
+          </table>
+        </div>
+        <div id="batchesEmpty" class="empty-state hidden">
+          <h3>No months imported yet</h3>
+          <p>Upload a monthly FOIS CSV from the <strong>Upload CSV</strong> tab.</p>
+        </div>
+      </div>
     </section>
 
     <!-- ===================== USERS TAB (ADMIN) ===================== -->

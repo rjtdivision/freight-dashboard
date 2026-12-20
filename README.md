@@ -3,9 +3,10 @@
 Railway **FOIS Outward Freight Register** (monthly CSV) ke liye web dashboard.
 
 - **Har mahine ki CSV upload** (admin only) → data Supabase Postgres me save
-- **Dashboard** login ke baad default page — KPI cards (No. of RRs, weight, freight totals), avg insights aur charts (monthly final freight, payment mode, top commodities, rake type, top from/to stations, wagon type), month selector ke saath
+- **Dashboard** login ke baad default page — Division Total KPI cards (Total RRs, Total Wagons, Weight Charged, Basic Freight, GST, Total Freight), From Station wise cards (click karke month-wise → date-wise drill-down, To Station / Commodity filters ke saath), aur Commodity wise table + share pie. Upar F.Y. aur Month multi-select filters
 - **Report** alag tab me — **Sab staff** login karke report dekh sakta hai, filter kar sakta hai, columns choose kar sakta hai, Excel / PDF / CSV download kar sakta hai
-- **Smart dropdowns** — Month / Commodity / Consignee / Payment mode me type karke option search kar sakte hain
+- **Months tab (sirf admin)** — imported months ki list (period, No. of RRs, charge items, totals) aur galat import delete karne ka button; staff ko ye tab nahi dikhta
+- **Smart multi-select dropdowns** — F.Y. / Month / Commodity / Consignee / Payment mode me type karke search karein aur ek se zyada options tick karein (Select all / Clear / Done); dashboard ke F.Y./Month aur station modal ke To Station/Commodity filters bhi aise hi hain
 - **Smart search (AI-jaisa)** — plain language me likhein: `PRTK` (us station se jude saare rakes — from ya to), `rakes from PRTK`, `from PRTK to EOLD`, `salt`, `payment E`, `paid by CNSG`, `final > 50000`, `Nov 2026`; search box ke neeche interpreted chips dikhte hain
 - **Columns kabhi fix nahi** — naye charge codes (`OTHER CHARGE <CODE>` / `REBATE <CODE>`) naye mahine ki file me aayein to app unhe khud pehchan leta hai, koi `ALTER TABLE` / code change nahi
 - **Flat data** — Excel / CSV export pivot-friendly (har RR ek row, koi subtotal row nahi). Screen aur PDF me total row sirf display ke liye hai
@@ -148,10 +149,10 @@ Bas! Yahoo address kholkar admin email/password se login karein.
 - **Same content wali file dusri division me:** error aayega ("This same file (identical content) is already imported in ...") — pehle purana delete karein ya sahi file upload karein.
 
 ### Sab staff — dashboard dekhna, report aur download karna
-1. Login → **Dashboard** tab (default) — KPI cards, insights aur charts; upar right me **Month** chunein (All months ya Nov 2026)
+1. Login → **Dashboard** tab (default) — Division Total KPI cards, From Station wise cards, Commodity wise table + share pie. Upar right me **F.Y.** aur **Month** multi-select se filter karein (e.g. Nov 2026). Koi bhi station card click karke month-wise → date-wise detail dekhein (To Station / Commodity filters + Reset)
 2. Report dekhne ke liye **Report** tab par click karein (Dashboard se alag tab)
-3. **Filters:** Month, RR Date from/to, From/To station, Commodity, Consignee, Payment mode, aur **Smart search**
-   - Month / Commodity / Consignee / Payment mode dropdowns searchable hain — dropdown kholein aur type karein (jaise `salt`)
+3. **Filters:** F.Y., Month, RR Date from/to, From/To station, Commodity, Consignee, Payment mode, aur **Smart search**
+   - F.Y. / Month / Commodity / Consignee / Payment mode dropdowns searchable multi-select hain — dropdown kholein, type karein (jaise `salt`) aur ek se zyada options tick karein; Select all / Clear / Done buttons bhi hain
    - Final freight min/max filter hata diya gaya hai — uski jagah Smart search me `final > 50000` likhein
    - **Smart search** examples: `PRTK` (214 RRs — PRTK se ya PRTK tak), `rakes from PRTK` (200), `to EOLD` (56), `payment E` (562), `paid by CNSG` (12), `salt` (commodity), `final > 50000`, `weight > 100`, `Nov 2026`. Search ke neeche **Smart search:** chips batate hain query kaise samjhi gayi
 4. Summary cards filter ke hisaab se turant totals dikhate hain (**No. of RRs**, weight, basic, other charges, rebate, total freight, GST, final freight)
@@ -164,7 +165,7 @@ Bas! Yahoo address kholkar admin email/password se login karein.
    - **Excel** → flat sheet (header row 1, har RR ek row, autofilter, real numbers/dates) — pivot ke liye ready
    - **PDF** → browser print dialog khulega → "Save as PDF" / printer. Isme **sirf selected columns** aate hain, upar title/division/period/**No. of RRs**/filters, neeche TOTAL row. 15+ columns par A3 landscape, kam par A4 landscape
    - **CSV** → flat CSV (selected columns), Excel me seedha khulti hai
-9. **Months** tab → sab imported months ki list (staff ke liye read-only)
+9. **Months** tab sirf admin ko dikhta hai (staff ke liye nahi) — imported months ki list aur **Delete** button
 
 ---
 
@@ -223,4 +224,4 @@ Bas! Yahoo address kholkar admin email/password se login karein.
 - Pure functions `core.js` me hain (Node me test ho sakti hain): `parseCsv`, `parseRegisterFile`, `mapHeaderColumns`, `buildPayload`, aur smart search ke `buildSearchContext` / `parseSmartQuery` / `matchesSmartQuery`.
 - Koi build step / bundler nahi. CDN: `@supabase/supabase-js@2.49.4` (UMD) aur SheetJS `xlsx-0.20.3`.
 - Verified against sample Nov 2026 RJT file: 649 RR rows, 726 non-zero charge items, 38 summary rows skipped, totals — Basic ₹1,70,26,89,080.35 · Other ₹6,63,16,460.13 · Rebate ₹1,20,93,571.32 · Total ₹1,75,69,37,815.00 · GST ₹7,23,21,358.00 · Final ₹1,82,92,59,173.00 · Weight 9,19,714.80 T.
-- SQL files ko real Postgres (PGlite) par test kiya gaya hai: RLS/roles (anon/viewer/admin), atomic import, replace-on-reupload, rollback, naya charge code (bina DDL), delete cascade, admin user create/list/delete — 98 assertions pass. UI jsdom + real SheetJS par test ki gayi: 230 assertions pass (dashboard default + charts, smart dropdowns, smart search, filters, sort, column picker, templates, CSV/Excel/PDF, upload, months, Users tab, viewer restrictions).
+- SQL files ko real Postgres (PGlite) par test kiya gaya hai: RLS/roles (anon/viewer/admin), atomic import, replace-on-reupload, rollback, naya charge code (bina DDL), delete cascade, admin user create/list/delete — 98 assertions pass. UI jsdom + real SheetJS par test ki gayi: 240 assertions pass (station-wise dashboard + drill-down modal, multi-select smart dropdowns, smart search, filters, sort, column picker, templates, CSV/Excel/PDF, upload, Months tab + delete, Users tab, viewer restrictions).
