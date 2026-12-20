@@ -12,14 +12,15 @@ var PAGE_SIZE = 100;
 var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 var EMPTY_FILTERS = {
   period: '', dateFrom: '', dateTo: '', stationFrom: '', stationTo: '',
-  commodity: '', consignee: '', paymentMode: '', minFinal: '', maxFinal: '', search: ''
+  commodity: '', consignee: '', paymentMode: '', search: ''
 };
 var FILTER_BINDINGS = [
   ['period', 'fPeriod'], ['dateFrom', 'fDateFrom'], ['dateTo', 'fDateTo'],
   ['stationFrom', 'fStationFrom'], ['stationTo', 'fStationTo'], ['commodity', 'fCommodity'],
-  ['consignee', 'fConsignee'], ['paymentMode', 'fPaymentMode'], ['minFinal', 'fMinFinal'],
-  ['maxFinal', 'fMaxFinal'], ['search', 'fSearch']
+  ['consignee', 'fConsignee'], ['paymentMode', 'fPaymentMode'],
+  ['search', 'fSearch']
 ];
+var SMART_SELECT_IDS = ['fPeriod', 'fCommodity', 'fConsignee', 'fPaymentMode', 'fDashMonth'];
 /* explicit column list — raw_payload kabhi select nahi hota */
 var VIEW_COLS = 'id,batch_id,dvsn,period_from,period_to,paid_type,data_basis,' +
   'rr_number,rr_date,station_from,station_to,rr_type,is_e_rr,is_et_rr,traffic_type,fli_flag,invoice_no,invoice_date,' +
@@ -34,10 +35,150 @@ var state = {
   registers: [], itemsByReg: new Map(), registry: [], codes: [], batches: [], templates: [],
   columns: [], filters: Object.assign({}, EMPTY_FILTERS),
   sort: { key: 'rr_date', dir: 'desc' }, page: 1, filtered: [], parsedUpload: null,
-  users: [], colDraft: [], loadingCount: 0
+  users: [], colDraft: [], loadingCount: 0,
+  dashMonth: '', searchCtx: null, searchPlan: null, _searchCtxStamp: ''
 };
 
 function $(id) { return document.getElementById(id); }
+
+/* ------------------------------ smart (searchable) dropdown ------------------------------ */
+var smartSelectRegistry = [];
+
+function enhanceSmartSelect(sel) {
+  if (!sel || sel._smart) return;
+  sel._smart = true;
+  var wrap = document.createElement('div');
+  wrap.className = 'smart-select';
+  sel.parentNode.insertBefore(wrap, sel);
+  wrap.appendChild(sel);
+  sel.classList.add('smart-native');
+  sel.setAttribute('tabindex', '-1');
+  sel.setAttribute('aria-hidden', 'true');
+
+  var btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'smart-btn';
+  btn.setAttribute('aria-haspopup', 'listbox');
+  btn.setAttribute('aria-expanded', 'false');
+  btn.innerHTML = '<span class="smart-value"></span><span class="smart-caret">\u25BE</span>';
+
+  var panel = document.createElement('div');
+  panel.className = 'smart-panel hidden';
+  var search = document.createElement('input');
+  search.type = 'text';
+  search.className = 'smart-search';
+  search.placeholder = 'Type to search...';
+  search.setAttribute('autocomplete', 'off');
+  search.setAttribute('spellcheck', 'false');
+  search.setAttribute('aria-label', 'Search options');
+  var list = document.createElement('div');
+  list.className = 'smart-list';
+  list.setAttribute('role', 'listbox');
+  panel.appendChild(search);
+  panel.appendChild(list);
+  wrap.appendChild(btn);
+  wrap.appendChild(panel);
+  var activeIdx = -1;
+
+  function options() { return Array.prototype.slice.call(sel.options || []); }
+  function selectedOption() {
+    var opts = options();
+    for (var i = 0; i < opts.length; i++) if (opts[i].value === sel.value) return opts[i];
+    return opts[0] || null;
+  }
+  function refreshLabel() {
+    var valEl = btn.querySelector('.smart-value');
+    var o = selectedOption();
+    if (valEl) valEl.textContent = o ? o.textContent : '';
+  }
+  function renderList() {
+    var q = String(search.value || '').trim().toLowerCase();
+    var opts = options().filter(function (o) {
+      if (!q) return true;
+      return String(o.textContent).toLowerCase().indexOf(q) >= 0 || String(o.value).toLowerCase().indexOf(q) >= 0;
+    });
+    activeIdx = -1;
+    if (!opts.length) { list.innerHTML = '<div class="smart-empty">No options found</div>'; return; }
+    list.innerHTML = opts.map(function (o) {
+      var cls = 'smart-opt' + (o.value === sel.value ? ' selected' : '');
+      return '<div class="' + cls + '" role="option" data-val="' + esc(o.value) + '">' + esc(o.textContent) + '</div>';
+    }).join('');
+  }
+  function open() {
+    closeAllSmart(wrap);
+    wrap.classList.add('open');
+    panel.classList.remove('hidden');
+    btn.setAttribute('aria-expanded', 'true');
+    search.value = '';
+    renderList();
+    setTimeout(function () { try { search.focus(); } catch (e) {} }, 0);
+  }
+  function close() {
+    wrap.classList.remove('open');
+    panel.classList.add('hidden');
+    btn.setAttribute('aria-expanded', 'false');
+  }
+  function pick(val) {
+    sel.value = val;
+    refreshLabel();
+    close();
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  btn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (wrap.classList.contains('open')) close(); else open();
+  });
+  search.addEventListener('input', renderList);
+  search.addEventListener('keydown', function (e) {
+    var items = Array.prototype.slice.call(list.querySelectorAll('.smart-opt'));
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!items.length) return;
+      activeIdx = e.key === 'ArrowDown' ? (activeIdx + 1) % items.length : (activeIdx - 1 + items.length) % items.length;
+      items.forEach(function (it, k) { it.classList.toggle('active', k === activeIdx); });
+      if (items[activeIdx].scrollIntoView) { try { items[activeIdx].scrollIntoView({ block: 'nearest' }); } catch (er) {} }
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      var target = (activeIdx >= 0 && items[activeIdx]) ? items[activeIdx] : (items.length === 1 ? items[0] : null);
+      if (target) pick(target.getAttribute('data-val'));
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+      btn.focus();
+    }
+  });
+  list.addEventListener('mousedown', function (e) { e.preventDefault(); });
+  list.addEventListener('click', function (e) {
+    var opt = e.target && e.target.closest ? e.target.closest('.smart-opt') : null;
+    if (opt) pick(opt.getAttribute('data-val'));
+  });
+  sel.addEventListener('change', refreshLabel);
+
+  sel._smartRefresh = function () {
+    refreshLabel();
+    if (wrap.classList.contains('open')) renderList();
+  };
+  sel._smartClose = close;
+  smartSelectRegistry.push(sel);
+  refreshLabel();
+}
+
+function closeAllSmart(exceptWrap) {
+  smartSelectRegistry.forEach(function (sel) {
+    if (!sel._smartClose) return;
+    var wrap = sel.closest ? sel.closest('.smart-select') : null;
+    if (exceptWrap && wrap === exceptWrap) return;
+    sel._smartClose();
+  });
+}
+function syncSmartSelects() {
+  smartSelectRegistry.forEach(function (sel) { if (sel._smartRefresh) sel._smartRefresh(); });
+}
+function initSmartSelects() {
+  SMART_SELECT_IDS.forEach(function (id) { if ($(id)) enhanceSmartSelect($(id)); });
+}
 
 /* ------------------------------ formatting ------------------------------ */
 var FMT_2 = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -117,20 +258,22 @@ function showView(name) {
 }
 
 function switchTab(name) {
-  if ((name === 'upload' || name === 'users') && !state.isAdmin) name = 'report';
+  if ((name === 'upload' || name === 'users') && !state.isAdmin) name = 'dashboard';
   document.querySelectorAll('.tab-btn').forEach(function (b) {
     b.classList.toggle('active', b.getAttribute('data-tab') === name);
   });
-  ['report', 'upload', 'months', 'users'].forEach(function (t) {
+  ['dashboard', 'report', 'upload', 'months', 'users'].forEach(function (t) {
     var el = $('tab' + t.charAt(0).toUpperCase() + t.slice(1));
     if (el) el.classList.toggle('hidden', t !== name);
   });
+  if (name === 'dashboard') renderDashboard();
   if (name === 'users' && typeof loadUsers === 'function') loadUsers();
 }
 
 /* ------------------------------ auth ------------------------------ */
 async function boot() {
   bindCoreEvents();
+  initSmartSelects();
   if (typeof bindAdminEvents === 'function') bindAdminEvents();
   var cfg = loadCfg();
   if (!cfg.url || !cfg.key) { showView('setup'); return; }
@@ -226,7 +369,7 @@ async function onLoggedIn(session) {
   $('userChip').textContent = (prof.data.email || session.user.email || '') + (state.isAdmin ? ' \u00B7 Admin' : ' \u00B7 Staff');
   document.querySelectorAll('.admin-only').forEach(function (el) { el.classList.toggle('hidden', !state.isAdmin); });
   showView('app');
-  switchTab('report');
+  switchTab('dashboard');
   await reloadAll();
 }
 
@@ -234,8 +377,11 @@ async function handleLogout() {
   try { await state.sb.auth.signOut(); } catch (e) {}
   state.registers = []; state.itemsByReg = new Map(); state.filtered = [];
   state.batches = []; state.templates = []; state.parsedUpload = null; state.columns = []; state.users = [];
+  state.dashMonth = ''; state.searchCtx = null; state.searchPlan = null; state._searchCtxStamp = '';
   if ($('usersBody')) $('usersBody').innerHTML = '';
   if ($('userMsg')) { $('userMsg').textContent = ''; $('userMsg').className = 'msg'; }
+  if ($('dashKpis')) $('dashKpis').innerHTML = '';
+  if ($('dashInsights')) $('dashInsights').innerHTML = '';
   showView('login');
 }
 
@@ -294,6 +440,7 @@ async function reloadAll() {
     state.itemsByReg = groupItems(results[4] || []);
     state.templates = results[5].data || [];
     colMapCache.stamp = '';
+    state._searchCtxStamp = '';
 
     initColumns();
     populateFilterOptions();
@@ -301,6 +448,8 @@ async function reloadAll() {
     syncFilterInputs();
     applyFilters();
     renderBatches();
+    populateDashMonths();
+    renderDashboard();
   } catch (err) {
     showToast('Failed to load data: ' + (err && err.message ? err.message : err), 'error');
   } finally {
@@ -402,6 +551,7 @@ function fillSelect(sel, options, allLabel) {
   var html = '<option value="">' + esc(allLabel) + '</option>';
   options.forEach(function (o) { html += '<option value="' + esc(o.value) + '">' + esc(o.label) + '</option>'; });
   sel.innerHTML = html;
+  if (sel._smartRefresh) sel._smartRefresh();
 }
 function fillDatalist(dl, values) {
   if (!dl) return;
@@ -438,6 +588,7 @@ function syncFilterInputs() {
     var el = $(b[1]);
     if (el) el.value = state.filters[b[0]] == null ? '' : state.filters[b[0]];
   });
+  syncSmartSelects();
 }
 
 function loadSavedFilters() {
@@ -455,14 +606,42 @@ function saveFilters() {
   try { localStorage.setItem(LS_FILTERS, JSON.stringify(state.filters)); } catch (e) {}
 }
 
+function getSearchContext() {
+  var stamp = state.registers.length + ':' + (state.registers[0] ? state.registers[0].id : '');
+  if (!state.searchCtx || state._searchCtxStamp !== stamp) {
+    state.searchCtx = buildSearchContext(state.registers);
+    state._searchCtxStamp = stamp;
+  }
+  return state.searchCtx;
+}
+
+function renderSearchPlan() {
+  var el = $('searchPlan');
+  if (!el) return;
+  var plan = state.searchPlan;
+  if (!plan || !plan.raw) {
+    el.innerHTML = '';
+    el.classList.add('hidden');
+    return;
+  }
+  el.classList.remove('hidden');
+  if (!plan.conditions.length) {
+    el.innerHTML = '<span class="muted small">Showing all RRs &mdash; type a station, commodity, month or amount.</span>';
+    return;
+  }
+  el.innerHTML = '<span class="plan-prefix">Smart search:</span>' + plan.chips.map(function (c) {
+    return '<span class="plan-chip">' + esc(c) + '</span>';
+  }).join('');
+}
+
 function applyFilters() {
   var f = state.filters;
-  var q = String(f.search || '').trim().toLowerCase();
+  var q = String(f.search || '').trim();
+  var plan = q ? parseSmartQuery(q, getSearchContext()) : null;
+  state.searchPlan = plan;
   var from = f.dateFrom || '', to = f.dateTo || '';
   var sf = String(f.stationFrom || '').trim().toUpperCase();
   var st = String(f.stationTo || '').trim().toUpperCase();
-  var minF = f.minFinal === '' ? null : Number(f.minFinal);
-  var maxF = f.maxFinal === '' ? null : Number(f.maxFinal);
   var regs = state.registers, out = [];
   for (var i = 0; i < regs.length; i++) {
     var r = regs[i];
@@ -474,13 +653,7 @@ function applyFilters() {
     if (f.commodity && r.commodity_name !== f.commodity) continue;
     if (f.consignee && r.consignee_code !== f.consignee) continue;
     if (f.paymentMode && r.payment_mode !== f.paymentMode) continue;
-    if (minF !== null && isFinite(minF) && (Number(r.final_freight) || 0) < minF) continue;
-    if (maxF !== null && isFinite(maxF) && (Number(r.final_freight) || 0) > maxF) continue;
-    if (q) {
-      var hay = [r.rr_number, r.commodity_name, r.consignee_code, r.consignor_code,
-                 r.station_from, r.station_to, r.invoice_no, r.epayment_id].join(' ').toLowerCase();
-      if (hay.indexOf(q) < 0) continue;
-    }
+    if (plan && !matchesSmartQuery(r, plan)) continue;
     out.push(r);
   }
   state.filtered = out;
@@ -488,6 +661,7 @@ function applyFilters() {
   saveFilters();
   renderSummary();
   renderTable();
+  renderSearchPlan();
 }
 
 /* ------------------------------ summary ------------------------------ */
@@ -509,7 +683,7 @@ function summarize(rows) {
 function renderSummary() {
   var s = summarize(state.filtered);
   var cards = [
-    ['Records', fmtInt(s.rows), 'filtered'],
+    ['No. of RRs', fmtInt(s.rows), 'one row per RR'],
     ['Weight (T)', fmtNum(s.weight), 'actual'],
     ['Basic Freight', fmtINR(s.basic), ''],
     ['Other Charges', fmtINR(s.other), ''],
@@ -523,7 +697,7 @@ function renderSummary() {
            '<div class="stat-value">' + esc(c[1]) + '</div>' +
            '<div class="stat-sub">' + esc(c[2]) + '</div></div>';
   }).join('');
-  $('rowCountLabel').textContent = fmtInt(s.rows) + ' records';
+  $('rowCountLabel').textContent = 'No. of RRs: ' + fmtInt(s.rows);
 }
 
 /* ------------------------------ table ------------------------------ */
@@ -595,12 +769,12 @@ function renderTable() {
     $('emptyState').innerHTML = !cols.length
       ? '<h3>No columns selected</h3><p>Choose columns using the "Columns" button.</p>'
       : (state.registers.length
-          ? '<h3>No matching rows</h3><p>Change the filters or click "Reset filters".</p>'
+          ? '<h3>No matching RRs</h3><p>Change the filters or click "Reset filters".</p>'
           : '<h3>No data imported yet</h3><p>The admin can import a monthly CSV from the "Upload CSV" tab; the report will then appear here.</p>');
     $('tableHead').innerHTML = '';
     $('tableBody').innerHTML = '';
     $('tableFoot').innerHTML = '';
-    $('pagerInfo').textContent = '0 records';
+    $('pagerInfo').textContent = '0 RRs';
     $('pageLabel').textContent = '';
     $('btnPrevPage').disabled = true;
     $('btnNextPage').disabled = true;
@@ -634,14 +808,14 @@ function renderTable() {
   var labelIdx = -1;
   for (var li = 0; li < cols.length; li++) { if (!isNumType(cols[li].type)) { labelIdx = li; break; } }
   var footParts = [];
-  if (labelIdx < 0) footParts.push('<td class="foot-label">Total \u00B7 ' + fmtInt(total) + ' rows</td>');
+  if (labelIdx < 0) footParts.push('<td class="foot-label">Total \u00B7 ' + fmtInt(total) + ' RRs</td>');
   cols.forEach(function (c, idx) {
     if (isNumType(c.type)) {
       var sum = 0;
       for (var i = 0; i < rows.length; i++) sum += Number(getCellValue(rows[i], c)) || 0;
       footParts.push('<td class="num foot-num">' + esc(c.type === 'integer' ? fmtInt(sum) : (c.type === 'currency' ? fmtINR(sum) : fmtNum(sum))) + '</td>');
     } else if (idx === labelIdx) {
-      footParts.push('<td class="foot-label">Total \u00B7 ' + fmtInt(total) + ' rows</td>');
+      footParts.push('<td class="foot-label">Total \u00B7 ' + fmtInt(total) + ' RRs</td>');
     } else {
       footParts.push('<td></td>');
     }
@@ -649,16 +823,209 @@ function renderTable() {
   $('tableFoot').innerHTML = '<tr>' + footParts.join('') + '</tr>';
 
   /* pager */
-  $('pagerInfo').textContent = 'Showing ' + fmtInt(start + 1) + '\u2013' + fmtInt(Math.min(start + PAGE_SIZE, total)) + ' of ' + fmtInt(total);
+  $('pagerInfo').textContent = 'Showing ' + fmtInt(start + 1) + '\u2013' + fmtInt(Math.min(start + PAGE_SIZE, total)) + ' of ' + fmtInt(total) + ' RRs';
   $('pageLabel').textContent = 'Page ' + state.page + ' / ' + pages;
   $('btnPrevPage').disabled = state.page <= 1;
   $('btnNextPage').disabled = state.page >= pages;
 }
 
+/* ------------------------------ dashboard ------------------------------ */
+var DASH_COLORS = ['#0a2540', '#06b6d4', '#0e7490', '#22d3ee', '#155e75', '#f59e0b', '#64748b', '#0ea5e9'];
+
+function fmtINRShort(v) {
+  v = Number(v) || 0;
+  var sign = v < 0 ? '-' : '';
+  v = Math.abs(v);
+  if (v >= 1e7) return sign + '\u20B9' + (v / 1e7).toFixed(2) + ' Cr';
+  if (v >= 1e5) return sign + '\u20B9' + (v / 1e5).toFixed(2) + ' L';
+  if (v >= 1e3) return sign + '\u20B9' + (v / 1e3).toFixed(1) + ' K';
+  return sign + fmtINR(v);
+}
+
+function sumBy(rows, keyFn, valFn) {
+  var m = new Map();
+  for (var i = 0; i < rows.length; i++) {
+    var k = keyFn(rows[i]);
+    k = (k === null || k === undefined || String(k).trim() === '') ? '(not set)' : String(k);
+    var v = valFn ? (Number(valFn(rows[i])) || 0) : 1;
+    m.set(k, (m.get(k) || 0) + v);
+  }
+  return m;
+}
+
+function sortedEntries(map, limit) {
+  var arr = Array.from(map.entries()).sort(function (a, b) {
+    return b[1] - a[1] || String(a[0]).localeCompare(String(b[0]));
+  });
+  return limit ? arr.slice(0, limit) : arr;
+}
+
+function shareOf(v, total) {
+  return total ? (v / total * 100).toFixed(1) + '%' : '0%';
+}
+
+function barListHtml(entries, fmt, metaFn, colorOffset) {
+  if (!entries.length) return '<div class="muted small">No data</div>';
+  var max = 0;
+  entries.forEach(function (e) { if (e[1] > max) max = e[1]; });
+  if (!max) max = 1;
+  return '<div class="bar-list">' + entries.map(function (e, i) {
+    var pct = Math.max(0, Math.min(100, (e[1] / max) * 100));
+    var color = DASH_COLORS[((colorOffset || 0) + i) % DASH_COLORS.length];
+    var meta = metaFn ? metaFn(e) : '';
+    return '<div class="bar-row" data-label="' + esc(e[0]) + '" data-value="' + esc(e[1]) + '">' +
+      '<div class="bar-head"><span class="bar-label" title="' + esc(e[0]) + '">' + esc(e[0]) + '</span>' +
+      '<span class="bar-val">' + esc(fmt(e[1])) + (meta ? ' <span class="bar-sub">' + esc(meta) + '</span>' : '') + '</span></div>' +
+      '<div class="bar-track"><div class="bar-fill" style="width:' + pct.toFixed(1) + '%;background:' + color + '"></div></div>' +
+      '</div>';
+  }).join('') + '</div>';
+}
+
+function donutHtml(entries, total, centerLabel, centerSub) {
+  if (!entries.length || !total) return '<div class="muted small">No data</div>';
+  var acc = 0, stops = [], legend = '';
+  entries.forEach(function (e, i) {
+    var color = DASH_COLORS[i % DASH_COLORS.length];
+    var start = (acc / total) * 100;
+    acc += e[1];
+    var end = (acc / total) * 100;
+    stops.push(color + ' ' + start.toFixed(2) + '% ' + end.toFixed(2) + '%');
+    legend += '<div class="legend-row" data-label="' + esc(e[0]) + '" data-value="' + esc(e[1]) + '">' +
+      '<span class="legend-dot" style="background:' + color + '"></span>' +
+      '<span class="legend-label">' + esc(e[0]) + '</span>' +
+      '<span class="legend-val">' + esc(fmtInt(e[1])) + ' <span class="muted">' + shareOf(e[1], total) + '</span></span></div>';
+  });
+  return '<div class="donut-wrap">' +
+    '<div class="donut" style="background: conic-gradient(' + stops.join(', ') + ')">' +
+      '<div class="donut-hole"><div class="donut-total">' + esc(centerLabel) + '</div><div class="donut-sub">' + esc(centerSub) + '</div></div>' +
+    '</div>' +
+    '<div class="donut-legend">' + legend + '</div></div>';
+}
+
+function kpiCardHtml(c) {
+  return '<div class="card kpi-card tone-' + esc(c.tone) + '" data-kpi="' + esc(c.key) + '">' +
+    '<div class="kpi-top"><span class="kpi-icon">' + esc(c.icon) + '</span><span class="kpi-label">' + esc(c.label) + '</span></div>' +
+    '<div class="kpi-value" title="' + esc(c.value) + '">' + esc(c.value) + '</div>' +
+    '<div class="kpi-sub">' + esc(c.sub) + '</div></div>';
+}
+
+function populateDashMonths() {
+  var sel = $('fDashMonth');
+  if (!sel) return;
+  var periods = uniqueSorted((state.registers || []).map(function (r) { return r.period_from; })).reverse();
+  if (state.dashMonth && periods.indexOf(state.dashMonth) < 0) state.dashMonth = '';
+  fillSelect(sel, periods.map(function (p) { return { value: p, label: monthLabel(p) }; }), 'All months');
+  sel.value = state.dashMonth || '';
+  if (sel._smartRefresh) sel._smartRefresh();
+}
+
+function renderDashboard() {
+  var kpis = $('dashKpis'), content = $('dashContent'), empty = $('dashEmpty');
+  if (!kpis) return;
+  var all = state.registers || [];
+  var month = state.dashMonth || '';
+  var rows = month ? all.filter(function (r) { return r.period_from === month; }) : all;
+  var hasAny = all.length > 0;
+  if (empty) {
+    empty.classList.toggle('hidden', hasAny);
+    if (!hasAny) empty.innerHTML = '<h3>No data imported yet</h3><p>The admin can import a monthly CSV from the "Upload CSV" tab &mdash; the dashboard will then show KPIs and charts here.</p>';
+  }
+  if (content) content.classList.toggle('hidden', !hasAny);
+  var s = summarize(rows);
+  if ($('dashSubtitle')) {
+    $('dashSubtitle').textContent = !hasAny
+      ? 'Monthly freight overview at a glance'
+      : ((month ? monthLabel(month) : 'All months') + ' \u00B7 ' + fmtInt(rows.length) + ' RRs \u00B7 ' + fmtINRShort(s.final) + ' final freight');
+  }
+  if (!hasAny) {
+    kpis.innerHTML = '';
+    if ($('dashInsights')) $('dashInsights').innerHTML = '';
+    return;
+  }
+
+  var dashCards = [
+    { key: 'rr', label: 'No. of RRs', value: fmtInt(s.rows), sub: 'one row per RR', icon: '#', tone: 'navy' },
+    { key: 'weight', label: 'Weight (T)', value: fmtNum(s.weight), sub: 'actual weight', icon: 'T', tone: 'cyan' },
+    { key: 'basic', label: 'Basic Freight', value: fmtINR(s.basic), sub: 'basic freight', icon: '\u20B9', tone: 'blue' },
+    { key: 'other', label: 'Other Charges', value: fmtINR(s.other), sub: 'other charges', icon: '+', tone: 'teal' },
+    { key: 'rebate', label: 'Rebate', value: fmtINR(s.rebate), sub: 'total rebate', icon: '\u2212', tone: 'teal' },
+    { key: 'total', label: 'Total Freight', value: fmtINR(s.total), sub: 'basic + other \u2212 rebate', icon: '\u03A3', tone: 'blue' },
+    { key: 'gst', label: 'GST', value: fmtINR(s.gst), sub: 'total GST', icon: '%', tone: 'cyan' },
+    { key: 'final', label: 'Final Freight', value: fmtINR(s.final), sub: 'total incl. GST', icon: '\u2713', tone: 'navy' }
+  ];
+  kpis.innerHTML = dashCards.map(kpiCardHtml).join('');
+
+  /* insight tiles */
+  var distSum = 0, wagons = 0;
+  for (var i = 0; i < rows.length; i++) {
+    distSum += Number(rows[i].distance_km) || 0;
+    wagons += Number(rows[i].wagon_count) || 0;
+  }
+  var insights = [
+    ['Avg final freight / RR', fmtINR(s.rows ? s.final / s.rows : 0)],
+    ['Avg basic freight / tonne', fmtINR(s.weight ? s.basic / s.weight : 0)],
+    ['Avg lead distance', fmtNum(s.rows ? distSum / s.rows : 0) + ' km'],
+    ['Total wagons', fmtInt(wagons)]
+  ];
+  if ($('dashInsights')) {
+    $('dashInsights').innerHTML = insights.map(function (it) {
+      return '<div class="insight-tile"><span class="insight-label">' + esc(it[0]) + '</span>' +
+        '<span class="insight-value">' + esc(it[1]) + '</span></div>';
+    }).join('');
+  }
+
+  /* charts */
+  var byMonth = sumBy(rows, function (r) { return r.period_from; }, function (r) { return r.final_freight; });
+  var monthEntries = sortedEntries(byMonth, 0)
+    .sort(function (a, b) { return a[0] < b[0] ? -1 : (a[0] > b[0] ? 1 : 0); })
+    .map(function (e) { return [monthLabel(e[0]), e[1]]; });
+  if ($('dashChartMonthly')) {
+    $('dashChartMonthly').innerHTML = barListHtml(monthEntries, fmtINRShort, null, 0);
+  }
+
+  var payMap = sumBy(rows, function (r) { return r.payment_mode; }, null);
+  if ($('dashChartPayment')) {
+    $('dashChartPayment').innerHTML = donutHtml(sortedEntries(payMap, 0), s.rows, fmtInt(s.rows), 'RRs');
+  }
+
+  var commMap = sumBy(rows, function (r) { return r.commodity_name || r.commodity_code; }, function (r) { return r.final_freight; });
+  if ($('dashChartCommodities')) {
+    $('dashChartCommodities').innerHTML = barListHtml(sortedEntries(commMap, 6), fmtINRShort, function (e) {
+      return shareOf(e[1], s.final);
+    }, 0);
+  }
+
+  var rakeMap = sumBy(rows, function (r) { return r.rake_type; }, null);
+  if ($('dashChartRake')) {
+    $('dashChartRake').innerHTML = donutHtml(sortedEntries(rakeMap, 0), s.rows, fmtInt(s.rows), 'RRs');
+  }
+
+  var fromMap = sumBy(rows, function (r) { return r.station_from; }, null);
+  if ($('dashChartFrom')) {
+    $('dashChartFrom').innerHTML = barListHtml(sortedEntries(fromMap, 6), fmtInt, function (e) {
+      return shareOf(e[1], s.rows);
+    }, 1);
+  }
+
+  var toMap = sumBy(rows, function (r) { return r.station_to; }, null);
+  if ($('dashChartTo')) {
+    $('dashChartTo').innerHTML = barListHtml(sortedEntries(toMap, 6), fmtInt, function (e) {
+      return shareOf(e[1], s.rows);
+    }, 2);
+  }
+
+  var wagonMap = sumBy(rows, function (r) { return r.wagon_type; }, null);
+  if ($('dashChartWagons')) {
+    $('dashChartWagons').innerHTML = barListHtml(sortedEntries(wagonMap, 0), fmtInt, function (e) {
+      return shareOf(e[1], s.rows);
+    }, 3);
+  }
+}
+
 /* ------------------------------ exports ------------------------------ */
 function ensureExportable() {
   if (!state.filtered.length || !state.columns.length) {
-    showToast('No rows available to export', 'error');
+    showToast('No RRs available to export', 'error');
     return false;
   }
   return true;
@@ -766,7 +1133,7 @@ function exportExcel() {
     var wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Report');
     XLSX.writeFile(wb, exportBaseName() + '.xlsx', { cellDates: true, compression: true });
-    showToast('Excel downloaded (' + fmtInt(rows.length) + ' rows)', 'ok');
+    showToast('Excel downloaded (' + fmtInt(rows.length) + ' RRs)', 'ok');
   } catch (err) {
     showToast('Excel export failed: ' + (err && err.message ? err.message : err), 'error');
   }
@@ -781,9 +1148,8 @@ function describeFilters() {
   if (f.commodity) parts.push('Commodity: ' + f.commodity);
   if (f.consignee) parts.push('Consignee: ' + f.consignee);
   if (f.paymentMode) parts.push('Payment: ' + f.paymentMode);
-  if (f.minFinal !== '' || f.maxFinal !== '') parts.push('Final Freight: ' + (f.minFinal || '0') + ' - ' + (f.maxFinal || 'max'));
   if (f.search) parts.push('Search: ' + f.search);
-  return parts.length ? parts.join('  |  ') : 'None (all records)';
+  return parts.length ? parts.join('  |  ') : 'None (all RRs)';
 }
 
 function exportPdf() {
@@ -804,7 +1170,7 @@ function exportPdf() {
       '<div class="p-title">Outward Freight Register</div>' +
       '<div class="p-meta"><strong>Division:</strong> ' + esc(divs.join(', ')) +
         ' &nbsp;|&nbsp; <strong>Period:</strong> ' + esc(periodText) +
-        ' &nbsp;|&nbsp; <strong>Records:</strong> ' + fmtInt(rows.length) + '</div>' +
+        ' &nbsp;|&nbsp; <strong>No. of RRs:</strong> ' + fmtInt(rows.length) + '</div>' +
       '<div class="p-meta"><strong>Filters:</strong> ' + esc(describeFilters()) + '</div>' +
       '<div class="p-meta"><strong>Generated:</strong> ' + esc(dtTime(new Date().toISOString())) + '</div>' +
       '</div>';
@@ -833,7 +1199,7 @@ function exportPdf() {
         for (var i = 0; i < rows.length; i++) sum += Number(getCellValue(rows[i], c)) || 0;
         html += '<td class="num">' + esc(c.type === 'integer' ? fmtInt(sum) : (c.type === 'currency' ? fmtINR(sum) : fmtNum(sum))) + '</td>';
       } else if (idx === labelIdx) {
-        html += '<td>TOTAL (' + fmtInt(rows.length) + ')</td>';
+        html += '<td>TOTAL (' + fmtInt(rows.length) + ' RRs)</td>';
       } else html += '<td></td>';
     });
     html += '</tr></tbody></table>';
@@ -865,6 +1231,17 @@ function bindCoreEvents() {
 
   document.querySelectorAll('.tab-btn').forEach(function (btn) {
     btn.addEventListener('click', function () { switchTab(btn.getAttribute('data-tab')); });
+  });
+
+  if ($('fDashMonth')) {
+    $('fDashMonth').addEventListener('change', function () {
+      state.dashMonth = $('fDashMonth').value || '';
+      renderDashboard();
+    });
+  }
+  document.addEventListener('click', function (e) {
+    if (e.target && e.target.closest && e.target.closest('.smart-select')) return;
+    closeAllSmart(null);
   });
 
   FILTER_BINDINGS.forEach(function (b) {

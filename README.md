@@ -3,7 +3,10 @@
 Railway **FOIS Outward Freight Register** (monthly CSV) ke liye web dashboard.
 
 - **Har mahine ki CSV upload** (admin only) → data Supabase Postgres me save
-- **Sab staff** login karke report dekh sakta hai, filter kar sakta hai, columns choose kar sakta hai, Excel / PDF / CSV download kar sakta hai
+- **Dashboard** login ke baad default page — KPI cards (No. of RRs, weight, freight totals), avg insights aur charts (monthly final freight, payment mode, top commodities, rake type, top from/to stations, wagon type), month selector ke saath
+- **Report** alag tab me — **Sab staff** login karke report dekh sakta hai, filter kar sakta hai, columns choose kar sakta hai, Excel / PDF / CSV download kar sakta hai
+- **Smart dropdowns** — Month / Commodity / Consignee / Payment mode me type karke option search kar sakte hain
+- **Smart search (AI-jaisa)** — plain language me likhein: `PRTK` (us station se jude saare rakes — from ya to), `rakes from PRTK`, `from PRTK to EOLD`, `salt`, `payment E`, `paid by CNSG`, `final > 50000`, `Nov 2026`; search box ke neeche interpreted chips dikhte hain
 - **Columns kabhi fix nahi** — naye charge codes (`OTHER CHARGE <CODE>` / `REBATE <CODE>`) naye mahine ki file me aayein to app unhe khud pehchan leta hai, koi `ALTER TABLE` / code change nahi
 - **Flat data** — Excel / CSV export pivot-friendly (har RR ek row, koi subtotal row nahi). Screen aur PDF me total row sirf display ke liye hai
 - **PDF me sirf wahi columns** jo aapne select kiye hain (A4 / A3 landscape, auto)
@@ -144,20 +147,24 @@ Bas! Yahoo address kholkar admin email/password se login karein.
 - **Correction file:** usi month/division/paid type/data basis ki nayi file dobara upload kar dein — purana import apne aap **replace** ho jata hai.
 - **Same content wali file dusri division me:** error aayega ("This same file (identical content) is already imported in ...") — pehle purana delete karein ya sahi file upload karein.
 
-### Sab staff — report dekhna aur download karna
-1. Login → **Report** tab
-2. **Filters:** Month, RR Date from/to, From/To station, Commodity, Consignee, Payment mode, Final freight min/max, aur Search (RR no, commodity, station, consignee, invoice, ePayment ID)
-3. Summary cards filter ke hisaab se turant totals dikhate hain (records, weight, basic, other charges, rebate, total freight, GST, final freight)
-4. **Columns** button → left se columns tick karein, right me drag karke order badlein → **Apply columns**
+### Sab staff — dashboard dekhna, report aur download karna
+1. Login → **Dashboard** tab (default) — KPI cards, insights aur charts; upar right me **Month** chunein (All months ya Nov 2026)
+2. Report dekhne ke liye **Report** tab par click karein (Dashboard se alag tab)
+3. **Filters:** Month, RR Date from/to, From/To station, Commodity, Consignee, Payment mode, aur **Smart search**
+   - Month / Commodity / Consignee / Payment mode dropdowns searchable hain — dropdown kholein aur type karein (jaise `salt`)
+   - Final freight min/max filter hata diya gaya hai — uski jagah Smart search me `final > 50000` likhein
+   - **Smart search** examples: `PRTK` (214 RRs — PRTK se ya PRTK tak), `rakes from PRTK` (200), `to EOLD` (56), `payment E` (562), `paid by CNSG` (12), `salt` (commodity), `final > 50000`, `weight > 100`, `Nov 2026`. Search ke neeche **Smart search:** chips batate hain query kaise samjhi gayi
+4. Summary cards filter ke hisaab se turant totals dikhate hain (**No. of RRs**, weight, basic, other charges, rebate, total freight, GST, final freight)
+5. **Columns** button → left se columns tick karein, right me drag karke order badlein → **Apply columns**
    - Naya charge code pehli baar aaye to list me **NEW** badge ke saath dikhega
    - Aapki column choice aapke browser me yaad rehti hai
-5. **Templates** button → current columns + filters ko naam dekar save karein (personal). Admin **Shared** tick kare to sab staff ko dikhega. Saved template "Load" karte hi wahi report ban jaati hai.
-6. Column header par click → sort (▲/▼)
-7. **Exports:**
+6. **Templates** button → current columns + filters ko naam dekar save karein (personal). Admin **Shared** tick kare to sab staff ko dikhega. Saved template "Load" karte hi wahi report ban jaati hai.
+7. Column header par click → sort (▲/▼)
+8. **Exports:**
    - **Excel** → flat sheet (header row 1, har RR ek row, autofilter, real numbers/dates) — pivot ke liye ready
-   - **PDF** → browser print dialog khulega → "Save as PDF" / printer. Isme **sirf selected columns** aate hain, upar title/division/period/records/filters, neeche TOTAL row. 15+ columns par A3 landscape, kam par A4 landscape
+   - **PDF** → browser print dialog khulega → "Save as PDF" / printer. Isme **sirf selected columns** aate hain, upar title/division/period/**No. of RRs**/filters, neeche TOTAL row. 15+ columns par A3 landscape, kam par A4 landscape
    - **CSV** → flat CSV (selected columns), Excel me seedha khulti hai
-8. **Months** tab → sab imported months ki list (staff ke liye read-only)
+9. **Months** tab → sab imported months ki list (staff ke liye read-only)
 
 ---
 
@@ -197,6 +204,7 @@ Bas! Yahoo address kholkar admin email/password se login karein.
 | First-time "Supabase Project URL" screen | Normal hai — sirf tab jab `config.js` khaali ho. URL + anon key paste karein (Step 1.7) |
 | "Incorrect email or password" | Email/password check karein; user `Users` tab / Supabase → Authentication → Users me hai? |
 | "Email not confirmed ..." | `Users` tab se user Remove karke dobara banayein (naya account confirmed banta hai) |
+| "Database error querying schema" (login par) | Naye user ke auth token columns NULL the — updated `supabase/05_users.sql` SQL Editor me dobara chalayein (purane users bhi repair ho jayenge) |
 | "This account does not have access ..." | Us user ka `app_users` row missing hai — admin **Users** tab se account banaye |
 | "Failed to load data: permission denied ..." | Paanch SQL files order me poori chali hain? Khaas kar `02_rls.sql` aur `05_users.sql` |
 | "Only an admin can import data" | Ye account admin nahi hai — `Users` tab se role Admin karein (ya naya admin account banayein) |
@@ -212,7 +220,7 @@ Bas! Yahoo address kholkar admin email/password se login karein.
 ---
 
 ## Developer notes
-- Pure functions `core.js` me hain (Node me test ho sakti hain): `parseCsv`, `parseRegisterFile`, `mapHeaderColumns`, `buildPayload`.
+- Pure functions `core.js` me hain (Node me test ho sakti hain): `parseCsv`, `parseRegisterFile`, `mapHeaderColumns`, `buildPayload`, aur smart search ke `buildSearchContext` / `parseSmartQuery` / `matchesSmartQuery`.
 - Koi build step / bundler nahi. CDN: `@supabase/supabase-js@2.49.4` (UMD) aur SheetJS `xlsx-0.20.3`.
 - Verified against sample Nov 2026 RJT file: 649 RR rows, 726 non-zero charge items, 38 summary rows skipped, totals — Basic ₹1,70,26,89,080.35 · Other ₹6,63,16,460.13 · Rebate ₹1,20,93,571.32 · Total ₹1,75,69,37,815.00 · GST ₹7,23,21,358.00 · Final ₹1,82,92,59,173.00 · Weight 9,19,714.80 T.
-- SQL files ko real Postgres (PGlite) par test kiya gaya hai: RLS/roles (anon/viewer/admin), atomic import, replace-on-reupload, rollback, naya charge code (bina DDL), delete cascade, admin user create/list/delete — 96 assertions pass. UI jsdom + real SheetJS par test ki gayi: 168 assertions pass (filters, sort, column picker, templates, CSV/Excel/PDF, upload, months, Users tab, viewer restrictions).
+- SQL files ko real Postgres (PGlite) par test kiya gaya hai: RLS/roles (anon/viewer/admin), atomic import, replace-on-reupload, rollback, naya charge code (bina DDL), delete cascade, admin user create/list/delete — 98 assertions pass. UI jsdom + real SheetJS par test ki gayi: 230 assertions pass (dashboard default + charts, smart dropdowns, smart search, filters, sort, column picker, templates, CSV/Excel/PDF, upload, months, Users tab, viewer restrictions).

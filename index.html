@@ -64,7 +64,8 @@
   </header>
 
   <nav class="tabs" role="tablist">
-    <button type="button" class="tab-btn active" data-tab="report">Report</button>
+    <button type="button" class="tab-btn active" data-tab="dashboard">Dashboard</button>
+    <button type="button" class="tab-btn" data-tab="report">Report</button>
     <button type="button" class="tab-btn admin-only hidden" data-tab="upload">Upload CSV</button>
     <button type="button" class="tab-btn" data-tab="months">Months</button>
     <button type="button" class="tab-btn admin-only hidden" data-tab="users">Users</button>
@@ -72,8 +73,82 @@
 
   <main class="main">
 
+    <!-- ===================== DASHBOARD TAB ===================== -->
+    <section id="tabDashboard" class="tab-panel">
+      <div class="dash-hero">
+        <div>
+          <div class="dash-eyebrow">Railway Outward Freight Register &middot; FOIS</div>
+          <h1 class="dash-title">Dashboard</h1>
+          <p class="dash-sub" id="dashSubtitle">Monthly freight overview at a glance</p>
+        </div>
+        <div class="dash-month">
+          <label for="fDashMonth">Month</label>
+          <select id="fDashMonth"></select>
+        </div>
+      </div>
+
+      <div id="dashEmpty" class="empty-state hidden"></div>
+
+      <div id="dashContent">
+        <div id="dashKpis" class="dash-kpis"></div>
+        <div id="dashInsights" class="dash-insights"></div>
+
+        <div class="dash-grid">
+          <div class="card dash-card dash-card-wide">
+            <div class="card-head">
+              <h2>Final Freight by Month</h2>
+              <span class="dash-tag">Trend</span>
+            </div>
+            <div id="dashChartMonthly"></div>
+          </div>
+          <div class="card dash-card">
+            <div class="card-head">
+              <h2>Payment Mode</h2>
+              <span class="dash-tag">RRs</span>
+            </div>
+            <div id="dashChartPayment"></div>
+          </div>
+          <div class="card dash-card">
+            <div class="card-head">
+              <h2>Top Commodities by Final Freight</h2>
+              <span class="dash-tag">Top 6</span>
+            </div>
+            <div id="dashChartCommodities"></div>
+          </div>
+          <div class="card dash-card">
+            <div class="card-head">
+              <h2>Rake Type</h2>
+              <span class="dash-tag">RRs</span>
+            </div>
+            <div id="dashChartRake"></div>
+          </div>
+          <div class="card dash-card">
+            <div class="card-head">
+              <h2>Top From Stations</h2>
+              <span class="dash-tag">Top 6</span>
+            </div>
+            <div id="dashChartFrom"></div>
+          </div>
+          <div class="card dash-card">
+            <div class="card-head">
+              <h2>Top To Stations</h2>
+              <span class="dash-tag">Top 6</span>
+            </div>
+            <div id="dashChartTo"></div>
+          </div>
+          <div class="card dash-card dash-card-wide">
+            <div class="card-head">
+              <h2>Wagon Type</h2>
+              <span class="dash-tag">RRs</span>
+            </div>
+            <div id="dashChartWagons"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ===================== REPORT TAB ===================== -->
-    <section id="tabReport" class="tab-panel">
+    <section id="tabReport" class="tab-panel hidden">
 
       <div class="card filter-card">
         <div class="card-head">
@@ -115,24 +190,17 @@
             <label for="fPaymentMode">Payment mode</label>
             <select id="fPaymentMode"></select>
           </div>
-          <div class="field">
-            <label for="fMinFinal">Final freight &ge; (&#8377;)</label>
-            <input type="number" id="fMinFinal" min="0" step="0.01" placeholder="Min">
-          </div>
-          <div class="field">
-            <label for="fMaxFinal">Final freight &le; (&#8377;)</label>
-            <input type="number" id="fMaxFinal" min="0" step="0.01" placeholder="Max">
-          </div>
           <div class="field field-wide">
-            <label for="fSearch">Search</label>
-            <input type="search" id="fSearch" placeholder="RR no, commodity, station, consignee, invoice, ePayment ID..." autocomplete="off">
+            <label for="fSearch">Smart search</label>
+            <input type="search" id="fSearch" placeholder="Try: PRTK, salt, from PRTK, to EOLD, payment E, final > 50000, Nov 2026..." autocomplete="off">
           </div>
         </div>
+        <div id="searchPlan" class="search-plan hidden"></div>
       </div>
 
       <div class="toolbar">
         <div class="toolbar-left">
-          <span id="rowCountLabel" class="row-count">0 records</span>
+          <span id="rowCountLabel" class="row-count">No. of RRs: 0</span>
         </div>
         <div class="toolbar-right">
           <button type="button" class="btn" id="btnColumns">Columns</button>
@@ -156,7 +224,7 @@
         </div>
         <div id="emptyState" class="empty-state hidden"></div>
         <div class="pager">
-          <span id="pagerInfo" class="muted small">0 records</span>
+          <span id="pagerInfo" class="muted small">0 RRs</span>
           <div class="pager-controls">
             <button type="button" class="btn btn-sm" id="btnPrevPage">Prev</button>
             <span id="pageLabel" class="small"></span>
@@ -167,7 +235,7 @@
 
       <p class="hint">
         Tip: Click a column header to sort. The totals row in the table is for screen/PDF only &mdash;
-        Excel and CSV exports stay <strong>flat</strong> (one record per row, no subtotal rows) so you can build pivots.
+        Excel and CSV exports stay <strong>flat</strong> (one RR per row, no subtotal rows) so you can build pivots.
         PDF includes only the columns you have selected.
       </p>
     </section>
@@ -214,7 +282,7 @@
                 <th>Division</th>
                 <th>Paid / Data</th>
                 <th>File</th>
-                <th class="num">RR rows</th>
+                <th class="num">No. of RRs</th>
                 <th class="num">Charge items</th>
                 <th class="num">Computed basic</th>
                 <th class="num">Computed final</th>
