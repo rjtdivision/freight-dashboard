@@ -238,14 +238,14 @@ function buildRowFromCells(cells, mapping, headers) {
              warnings, stats } */
 function parseRegisterFile(text) {
   var table = parseCsv(text);
-  if (!table.length) throw new Error('File khaali hai');
+  if (!table.length) throw new Error('File is empty');
 
   var headerIdx = -1, i, j;
   for (i = 0; i < Math.min(table.length, 40); i++) {
     if (table[i].map(normalizeHeader).indexOf('RRNUMBER') >= 0) { headerIdx = i; break; }
   }
   if (headerIdx < 0) {
-    throw new Error('Header row nahi mila (jis row me "RR NUMBER" column ho). Kya ye FOIS Freight Register CSV hai?');
+    throw new Error('Header row not found (a row containing the "RR NUMBER" column). Is this a FOIS Freight Register CSV?');
   }
 
   var headers = table[headerIdx].map(function (h) { return String(h == null ? '' : h).trim(); });
@@ -266,17 +266,17 @@ function parseRegisterFile(text) {
   var unknownHeaders = mapping.filter(function (c) { return c.kind === 'unknown' && c.header; })
                               .map(function (c) { return c.header; });
   if (unknownHeaders.length) {
-    warnings.push('Ye columns pehchane nahi gaye (sirf raw_payload me save honge): ' + unknownHeaders.join(', '));
+    warnings.push('Unrecognized columns (will be stored in raw_payload only): ' + unknownHeaders.join(', '));
   }
 
   var presentFields = {};
   mapping.forEach(function (c) { if (c.kind === 'field') presentFields[c.field] = 1; });
   var requiredFields = { rr_number: 'RR NUMBER', rr_date: 'RR DATE', basic_freight: 'BASIC FRGT', final_freight: 'FINAL FRGT' };
   Object.keys(requiredFields).forEach(function (f) {
-    if (!presentFields[f]) warnings.push('Zaroori column file me nahi mila: ' + requiredFields[f]);
+    if (!presentFields[f]) warnings.push('Required column not found in file: ' + requiredFields[f]);
   });
   var chargeCols = mapping.filter(function (c) { return c.kind === 'charge'; });
-  if (!chargeCols.length) warnings.push('Koi OTHER CHARGE / REBATE column nahi mila — charge items khaali rahenge');
+  if (!chargeCols.length) warnings.push('No OTHER CHARGE / REBATE column found — charge items will be empty');
 
   var rows = [], grandTotal = null, skippedTotalRows = 0, blankRows = 0, badDateRows = 0;
 
@@ -318,9 +318,9 @@ function parseRegisterFile(text) {
     rows.push(row);
   }
 
-  if (badDateRows > 0) warnings.push(badDateRows + ' row(s) me RR DATE parse nahi hui (dd-mm-yyyy expected) — wo rows bina date ke save hongi');
-  if (!rows.length) warnings.push('File me koi data row nahi mili');
-  if (!grandTotal) warnings.push('GRAND TOTAL row nahi mili — totals cross-check nahi ho payega');
+  if (badDateRows > 0) warnings.push(badDateRows + ' row(s): RR DATE could not be parsed (dd-mm-yyyy expected) — those rows will be saved without a date');
+  if (!rows.length) warnings.push('No data rows found in the file');
+  if (!grandTotal) warnings.push('GRAND TOTAL row not found — totals cross-check will not be possible');
 
   var itemsCount = 0;
   for (j = 0; j < rows.length; j++) itemsCount += rows[j].items.length;

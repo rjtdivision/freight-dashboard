@@ -39,20 +39,20 @@ function renderColAvailable() {
     });
     html += '</div>';
   });
-  $('colAvailable').innerHTML = html || '<div class="muted small">Kuch nahi mila</div>';
+  $('colAvailable').innerHTML = html || '<div class="muted small">No columns found</div>';
 }
 
 function renderColSelected() {
   var map = getColMap();
   $('selCount').textContent = '(' + state.colDraft.length + ')';
   if (!state.colDraft.length) {
-    $('colSelected').innerHTML = '<div class="muted small">Left side se columns tick karein.</div>';
+    $('colSelected').innerHTML = '<div class="muted small">Select columns from the left side.</div>';
     return;
   }
   $('colSelected').innerHTML = state.colDraft.map(function (key, idx) {
     var c = map[key];
     return '<div class="sel-item" draggable="true" data-idx="' + idx + '">' +
-      '<span class="drag" title="Drag karke order badlein">\u22EE\u22EE</span>' +
+      '<span class="drag" title="Drag to reorder">\u22EE\u22EE</span>' +
       '<span class="sel-label">' + esc(c ? c.label : key) + '</span>' +
       '<button type="button" class="sel-remove" data-remove-key="' + esc(key) + '" title="Remove">\u00D7</button>' +
       '</div>';
@@ -71,7 +71,7 @@ function openTemplateModal() {
 function renderTemplates() {
   var el = $('tplList');
   if (!state.templates.length) {
-    el.innerHTML = '<div class="muted small">Abhi koi template save nahi hai. Neeche se current columns + filters save karein.</div>';
+    el.innerHTML = '<div class="muted small">No saved templates yet. Save the current columns + filters below.</div>';
     return;
   }
   el.innerHTML = state.templates.map(function (t) {
@@ -100,12 +100,12 @@ function applyTemplate(t) {
   saveColumns();
   applyFilters();
   $('templateModal').classList.add('hidden');
-  showToast('Template "' + t.name + '" load ho gaya', 'ok');
+  showToast('Template "' + t.name + '" loaded', 'ok');
 }
 
 async function saveTemplate() {
   var name = $('tplName').value.trim();
-  if (!name) { showToast('Template ka naam likhein', 'error'); return; }
+  if (!name) { showToast('Please enter a template name', 'error'); return; }
   var shared = state.isAdmin && $('tplShared').checked;
   var btn = $('btnTplSave');
   btn.disabled = true;
@@ -119,24 +119,24 @@ async function saveTemplate() {
     $('tplName').value = '';
     $('tplShared').checked = false;
     renderTemplates();
-    showToast('Template save ho gaya', 'ok');
+    showToast('Template saved', 'ok');
   } catch (err) {
-    showToast('Template save fail: ' + (err && err.message ? err.message : err), 'error');
+    showToast('Failed to save template: ' + (err && err.message ? err.message : err), 'error');
   } finally {
     btn.disabled = false;
   }
 }
 
 async function deleteTemplate(id) {
-  if (!confirm('Template delete karein?')) return;
+  if (!confirm('Delete this template?')) return;
   try {
     var res = await state.sb.from('freight_report_templates').delete().eq('id', id);
     if (res.error) throw res.error;
     state.templates = state.templates.filter(function (t) { return t.id !== id; });
     renderTemplates();
-    showToast('Template delete ho gaya', 'ok');
+    showToast('Template deleted', 'ok');
   } catch (err) {
-    showToast('Delete fail: ' + (err && err.message ? err.message : err), 'error');
+    showToast('Delete failed: ' + (err && err.message ? err.message : err), 'error');
   }
 }
 
@@ -178,14 +178,14 @@ function bindUploadEvents() {
 async function handleUploadFile(file) {
   $('uploadResult').innerHTML = '';
   if (!/\.csv$/i.test(file.name) && file.type !== 'text/csv') {
-    $('uploadResult').innerHTML = '<div class="result result-error">Sirf .csv file upload karein (mili: ' + esc(file.name) + ')</div>';
+    $('uploadResult').innerHTML = '<div class="result result-error">Only .csv files can be uploaded (received: ' + esc(file.name) + ')</div>';
     return;
   }
 
   var text;
   try { text = await file.text(); }
   catch (e) {
-    $('uploadResult').innerHTML = '<div class="result result-error">File padhi nahi ja saki: ' + esc(e && e.message ? e.message : e) + '</div>';
+    $('uploadResult').innerHTML = '<div class="result result-error">Could not read file: ' + esc(e && e.message ? e.message : e) + '</div>';
     return;
   }
 
@@ -202,8 +202,8 @@ async function handleUploadFile(file) {
   if (!parsed.meta.dvsn || !parsed.meta.period_from || !parsed.meta.period_to) {
     state.parsedUpload = null;
     $('uploadPreview').classList.remove('hidden');
-    $('uploadPreview').innerHTML = '<div class="result result-error">File ke header block se Division / From Date / To Date nahi mile. ' +
-      'FOIS register CSV ki line 2 me <code>[ Dvsn: ..., From Date: ..., To Date: ... ]</code> hona chahiye.</div>';
+    $('uploadPreview').innerHTML = '<div class="result result-error">Division / From Date / To Date not found in the file header block. ' +
+      'Line 2 of a FOIS register CSV should contain <code>[ Dvsn: ..., From Date: ..., To Date: ... ]</code>.</div>';
     return;
   }
 
@@ -226,12 +226,12 @@ function renderUploadPreview() {
     ['Period', isoToDmy(m.period_from) + ' to ' + isoToDmy(m.period_to)],
     ['Paid type', m.paid_type || '-'],
     ['Data', m.data_basis || '-'],
-    ['RR rows (import honge)', fmtInt(p.stats.rows)],
+    ['RR rows (to import)', fmtInt(p.stats.rows)],
     ['Charge items (non-zero)', fmtInt(p.stats.items)],
-    ['TOTAL rows skip honge', fmtInt(p.stats.skippedTotals)],
-    ['GRAND TOTAL mila', p.grandTotal
-      ? 'Haan (Basic ' + fmtINR(p.grandTotal.basic_freight) + ' | Final ' + fmtINR(p.grandTotal.final_freight) + ')'
-      : 'Nahi']
+    ['TOTAL rows to skip', fmtInt(p.stats.skippedTotals)],
+    ['GRAND TOTAL found', p.grandTotal
+      ? 'Yes (Basic ' + fmtINR(p.grandTotal.basic_freight) + ' | Final ' + fmtINR(p.grandTotal.final_freight) + ')'
+      : 'No']
   ];
   kv.forEach(function (row) {
     html += '<div class="kv"><div class="kv-k">' + esc(row[0]) + '</div><div class="kv-v">' + esc(row[1]) + '</div></div>';
@@ -244,10 +244,10 @@ function renderUploadPreview() {
 
   html += '<div class="preview-actions">';
   if (p.stats.rows > 0) {
-    html += '<button id="btnDoImport" class="btn btn-primary">Import karein \u2014 ' + fmtInt(p.stats.rows) + ' rows</button>';
-    html += '<span class="muted small">Agar ' + esc(monthLabel(m.period_from)) + ' ka data pehle se hai to wo replace ho jayega.</span>';
+    html += '<button id="btnDoImport" class="btn btn-primary">Import ' + fmtInt(p.stats.rows) + ' rows</button>';
+    html += '<span class="muted small">If ' + esc(monthLabel(m.period_from)) + ' already has data, it will be replaced.</span>';
   } else {
-    html += '<span class="msg error">File me koi data row nahi mili — import nahi ho sakti.</span>';
+    html += '<span class="msg error">No data rows found in the file &mdash; cannot import.</span>';
   }
   html += '</div></div>';
 
@@ -268,8 +268,17 @@ async function sha256Hex(text) {
 
 function friendlyRpcError(err) {
   var m = (err && err.message) ? err.message : String(err);
-  if (/Only admin|Sirf admin/i.test(m)) return 'Sirf admin data import kar sakta hai';
-  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Network problem — internet check karke dobara try karein';
+  if (/Only admin|Sirf admin/i.test(m)) return 'Only an admin can import data';
+  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Network problem — check your internet connection and try again';
+  /* fallbacks for older SQL messages (re-run 03_import.sql for native English errors) */
+  var dup = m.match(/Ye hi file \(same content\) pehle se (.+?) me import hai\./i);
+  if (dup) return 'This same file (identical content) is already imported in ' + dup[1] + '. Delete that import from the "Months" tab first, or upload the correct file.';
+  if (/Payload me rows nahi hain/i.test(m)) return 'Payload contains no rows';
+  if (/File header se Dvsn \/ From Date \/ To Date nahi mile/i.test(m)) return 'Division / From Date / To Date not found in the file header';
+  if (/To Date, From Date se pehle hai/i.test(m)) return 'To Date is earlier than From Date';
+  if (/File me koi TOTAL\/GRAND TOTAL row nahi mili/i.test(m)) return 'No TOTAL/GRAND TOTAL row found in the file — check the file format';
+  if (/Sirf admin import delete kar sakta hai/i.test(m)) return 'Only an admin can delete an import';
+  if (/Import batch nahi mila/i.test(m)) return 'Import batch not found';
   return m;
 }
 
@@ -277,7 +286,7 @@ async function doImport() {
   var up = state.parsedUpload;
   if (!up) return;
   var btn = $('btnDoImport');
-  if (btn) { btn.disabled = true; btn.textContent = 'Import ho raha hai...'; }
+  if (btn) { btn.disabled = true; btn.textContent = 'Importing...'; }
   try {
     var sha = await sha256Hex(up.text);
     var payload = buildPayload(up.parsed, up.file.name, sha || ('local-' + Date.now() + '-' + up.file.size));
@@ -290,10 +299,10 @@ async function doImport() {
     await reloadAll();
     switchTab('upload');
   } catch (err) {
-    $('uploadResult').innerHTML = '<div class="result result-error">Import FAIL — kuch bhi save nahi hua: ' +
+    $('uploadResult').innerHTML = '<div class="result result-error">Import failed — nothing was saved: ' +
       esc(friendlyRpcError(err)) + '</div>';
     var b = $('btnDoImport');
-    if (b) { b.disabled = false; b.textContent = 'Import karein'; }
+    if (b) { b.disabled = false; b.textContent = 'Import'; }
   }
 }
 
@@ -302,13 +311,13 @@ function renderImportResult(data) {
   var warnings = Array.isArray(data.warnings) ? data.warnings : [];
   var t = data.totals || {};
   var html = '<div class="result ' + (warnings.length ? 'result-warn' : 'result-ok') + '">';
-  html += '<div class="result-title">' + (warnings.length ? 'Import ho gaya (warnings ke saath)' : 'Import successful \u2713') + '</div>';
+  html += '<div class="result-title">' + (warnings.length ? 'Imported with warnings' : 'Import successful \u2713') + '</div>';
   html += '<div class="kv-grid">';
   var kv = [
     ['Rows imported', fmtInt(data.rows_imported)],
     ['TOTAL rows skipped', fmtInt(data.rows_skipped)],
     ['Charge items', fmtInt(data.items_imported)],
-    ['Purana data replace hua', data.replaced_existing ? 'Haan' : 'Nahi'],
+    ['Replaced existing data', data.replaced_existing ? 'Yes' : 'No'],
     ['Basic freight', fmtINR(t.basic_freight)],
     ['Other charges', fmtINR(t.other_charge_total)],
     ['Rebate', fmtINR(t.rebate_total)],
@@ -326,7 +335,7 @@ function renderImportResult(data) {
       return '<li>' + esc(w && w.message ? w.message : String(w)) + '</li>';
     }).join('') + '</ul>';
   } else {
-    html += '<div class="small muted">File ke GRAND TOTAL se totals match hain \u2713</div>';
+    html += '<div class="small muted">Totals match the file GRAND TOTAL \u2713</div>';
   }
   html += '</div>';
   $('uploadResult').innerHTML = html;
@@ -365,16 +374,16 @@ function renderBatches() {
 
 async function deleteBatch(id) {
   var b = state.batches.filter(function (x) { return x.id === id; })[0];
-  var label = b ? (monthLabel(b.period_from) + ' (' + b.dvsn + ')') : 'Ye month';
-  if (!confirm(label + ' ka poora imported data delete ho jayega. Continue?')) return;
-  showToast('Delete ho raha hai...', 'info');
+  var label = b ? (monthLabel(b.period_from) + ' (' + b.dvsn + ')') : 'This month';
+  if (!confirm(label + ' — all imported data for this month will be deleted. Continue?')) return;
+  showToast('Deleting...', 'info');
   try {
     var res = await state.sb.rpc('delete_freight_batch', { p_batch_id: id });
     if (res.error) throw res.error;
-    showToast('Delete ho gaya (' + fmtInt(res.data && res.data.deleted_registers) + ' rows)', 'ok');
+    showToast('Deleted (' + fmtInt(res.data && res.data.deleted_registers) + ' rows)', 'ok');
     await reloadAll();
   } catch (err) {
-    showToast('Delete fail: ' + friendlyRpcError(err), 'error');
+    showToast('Delete failed: ' + friendlyRpcError(err), 'error');
   }
 }
 
@@ -436,13 +445,13 @@ function bindAdminEvents() {
   $('btnColApply').addEventListener('click', function () {
     var map = getColMap(), seen = {}, final = [];
     state.colDraft.forEach(function (k) { if (map[k] && !seen[k]) { seen[k] = 1; final.push(k); } });
-    if (!final.length) { showToast('Kam se kam ek column select karein', 'error'); return; }
+    if (!final.length) { showToast('Select at least one column', 'error'); return; }
     state.columns = final;
     saveColumns();
     $('columnModal').classList.add('hidden');
     state.page = 1;
     renderTable();
-    showToast(final.length + ' columns apply ho gaye', 'ok');
+    showToast(final.length + ' columns applied', 'ok');
   });
 
   /* ---- template modal ---- */

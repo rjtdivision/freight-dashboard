@@ -11,11 +11,11 @@ var LS_FILTERS = 'freight_filters_v1';
 var PAGE_SIZE = 100;
 var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 var EMPTY_FILTERS = {
-  period: '', dvsn: '', dateFrom: '', dateTo: '', stationFrom: '', stationTo: '',
+  period: '', dateFrom: '', dateTo: '', stationFrom: '', stationTo: '',
   commodity: '', consignee: '', paymentMode: '', minFinal: '', maxFinal: '', search: ''
 };
 var FILTER_BINDINGS = [
-  ['period', 'fPeriod'], ['dvsn', 'fDvsn'], ['dateFrom', 'fDateFrom'], ['dateTo', 'fDateTo'],
+  ['period', 'fPeriod'], ['dateFrom', 'fDateFrom'], ['dateTo', 'fDateTo'],
   ['stationFrom', 'fStationFrom'], ['stationTo', 'fStationTo'], ['commodity', 'fCommodity'],
   ['consignee', 'fConsignee'], ['paymentMode', 'fPaymentMode'], ['minFinal', 'fMinFinal'],
   ['maxFinal', 'fMaxFinal'], ['search', 'fSearch']
@@ -138,14 +138,14 @@ async function boot() {
 
 async function startSupabase(cfg) {
   if (typeof supabase === 'undefined' || !supabase || typeof supabase.createClient !== 'function') {
-    setLoginMsg('Supabase library load nahi hui — internet connection check karke page reload karein', true);
+    setLoginMsg('Supabase library failed to load — check your internet connection and reload the page', true);
     showView('login');
     return;
   }
   try {
     state.sb = supabase.createClient(cfg.url, cfg.key);
   } catch (e) {
-    setLoginMsg('Supabase config galat hai: ' + e.message, true);
+    setLoginMsg('Invalid Supabase configuration: ' + e.message, true);
     showView('login');
     return;
   }
@@ -158,7 +158,7 @@ async function startSupabase(cfg) {
     if (session) await onLoggedIn(session);
     else showView('login');
   } catch (e) {
-    setLoginMsg('Supabase se connection nahi bana: ' + (e && e.message ? e.message : e), true);
+    setLoginMsg('Could not connect to Supabase: ' + (e && e.message ? e.message : e), true);
     showView('login');
   }
 }
@@ -168,11 +168,11 @@ async function handleLogin(e) {
   setLoginMsg('');
   var email = $('loginEmail').value.trim(), password = $('loginPassword').value;
   var btn = $('loginBtn');
-  if (!email || !password) { setLoginMsg('Email aur password dono likhein', true); return; }
-  if (!state.sb) { setLoginMsg('Supabase se connection nahi bana — page reload karein ya "Supabase connection setup" check karein', true); return; }
+  if (!email || !password) { setLoginMsg('Please enter both email and password', true); return; }
+  if (!state.sb) { setLoginMsg('Not connected to Supabase — reload the page or check "Supabase connection setup"', true); return; }
   btn.disabled = true;
   var oldText = btn.textContent;
-  btn.textContent = 'Login ho raha hai...';
+  btn.textContent = 'Signing in...';
   try {
     var res = await state.sb.auth.signInWithPassword({ email: email, password: password });
     if (res.error) throw res.error;
@@ -188,9 +188,9 @@ async function handleLogin(e) {
 
 function friendlyAuthError(err) {
   var m = (err && err.message) ? err.message : String(err);
-  if (/invalid login credentials/i.test(m)) return 'Email ya password galat hai';
-  if (/email not confirmed/i.test(m)) return 'Email confirm nahi hua — Supabase Dashboard > Authentication > Users me user confirm karein';
-  if (/failed to fetch|networkerror|load failed/i.test(m)) return 'Supabase se connection nahi bana — internet aur URL/key check karein';
+  if (/invalid login credentials/i.test(m)) return 'Incorrect email or password';
+  if (/email not confirmed/i.test(m)) return 'Email not confirmed — confirm the user in Supabase Dashboard > Authentication > Users';
+  if (/failed to fetch|networkerror|load failed/i.test(m)) return 'Could not connect to Supabase — check your internet connection and URL/key';
   return m;
 }
 
@@ -215,7 +215,7 @@ async function onLoggedIn(session) {
   if (prof.error) { setLoginMsg('Profile check fail: ' + prof.error.message, true); showView('login'); return; }
   if (!prof.data || !prof.data.is_active) {
     try { await state.sb.auth.signOut(); } catch (e2) {}
-    setLoginMsg('Is account ko access nahi hai. Admin se apna email add karwayein.', true);
+    setLoginMsg('This account does not have access. Ask the admin to add your email.', true);
     showView('login');
     return;
   }
@@ -241,7 +241,7 @@ function handleSetupSave(e) {
   var url = $('setupUrl').value.trim().replace(/\/+$/, '').replace(/\/rest\/v1$/, '');
   var key = $('setupKey').value.trim();
   var msg = $('setupMsg');
-  if (url === '' || key === '') { msg.textContent = 'Dono cheezein paste karein'; msg.className = 'msg error'; return; }
+  if (url === '' || key === '') { msg.textContent = 'Please paste both fields'; msg.className = 'msg error'; return; }
   saveCfg(url, key);
   location.reload();
 }
@@ -262,7 +262,7 @@ async function fetchPaged(table, select, orderCol) {
 }
 
 async function reloadAll() {
-  showLoading('Data load ho raha hai...');
+  showLoading('Loading data...');
   try {
     var results = await Promise.all([
       state.sb.from('freight_column_registry')
@@ -299,7 +299,7 @@ async function reloadAll() {
     applyFilters();
     renderBatches();
   } catch (err) {
-    showToast('Data load fail: ' + (err && err.message ? err.message : err), 'error');
+    showToast('Failed to load data: ' + (err && err.message ? err.message : err), 'error');
   } finally {
     hideLoading();
   }
@@ -410,7 +410,6 @@ function populateFilterOptions() {
   var regs = state.registers;
   var periods = uniqueSorted(regs.map(function (r) { return r.period_from; })).reverse();
   fillSelect($('fPeriod'), periods.map(function (p) { return { value: p, label: monthLabel(p) }; }), 'All months');
-  fillSelect($('fDvsn'), uniqueSorted(regs.map(function (r) { return r.dvsn; })).map(simpleOpt), 'All divisions');
   fillSelect($('fCommodity'), uniqueSorted(regs.map(function (r) { return r.commodity_name; })).map(simpleOpt), 'All commodities');
   fillSelect($('fConsignee'), uniqueSorted(regs.map(function (r) { return r.consignee_code; })).map(simpleOpt), 'All consignees');
   fillSelect($('fPaymentMode'), uniqueSorted(regs.map(function (r) { return r.payment_mode; })).map(simpleOpt), 'All modes');
@@ -426,7 +425,6 @@ function sanitizeFilters() {
     return false;
   }
   if (f.period && !hasOption('fPeriod', f.period)) f.period = '';
-  if (f.dvsn && !hasOption('fDvsn', f.dvsn)) f.dvsn = '';
   if (f.commodity && !hasOption('fCommodity', f.commodity)) f.commodity = '';
   if (f.consignee && !hasOption('fConsignee', f.consignee)) f.consignee = '';
   if (f.paymentMode && !hasOption('fPaymentMode', f.paymentMode)) f.paymentMode = '';
@@ -466,7 +464,6 @@ function applyFilters() {
   for (var i = 0; i < regs.length; i++) {
     var r = regs[i];
     if (f.period && r.period_from !== f.period) continue;
-    if (f.dvsn && r.dvsn !== f.dvsn) continue;
     if (from && r.rr_date < from) continue;
     if (to && r.rr_date > to) continue;
     if (sf && String(r.station_from || '').toUpperCase().indexOf(sf) < 0) continue;
@@ -509,7 +506,7 @@ function summarize(rows) {
 function renderSummary() {
   var s = summarize(state.filtered);
   var cards = [
-    ['Records', fmtInt(s.rows), 'filter me'],
+    ['Records', fmtInt(s.rows), 'filtered'],
     ['Weight (T)', fmtNum(s.weight), 'actual'],
     ['Basic Freight', fmtINR(s.basic), ''],
     ['Other Charges', fmtINR(s.other), ''],
@@ -593,10 +590,10 @@ function renderTable() {
 
   if (!hasData) {
     $('emptyState').innerHTML = !cols.length
-      ? '<h3>Koi column select nahi hai</h3><p>"Columns" button se columns choose karein.</p>'
+      ? '<h3>No columns selected</h3><p>Choose columns using the "Columns" button.</p>'
       : (state.registers.length
-          ? '<h3>Koi row nahi mili</h3><p>Filters change karein ya "Reset filters" dabayein.</p>'
-          : '<h3>Abhi koi data import nahi hua</h3><p>Admin "Upload" tab se monthly CSV import karega, phir yahan report dikhegi.</p>');
+          ? '<h3>No matching rows</h3><p>Change the filters or click "Reset filters".</p>'
+          : '<h3>No data imported yet</h3><p>The admin can import a monthly CSV from the "Upload CSV" tab; the report will then appear here.</p>');
     $('tableHead').innerHTML = '';
     $('tableBody').innerHTML = '';
     $('tableFoot').innerHTML = '';
@@ -658,7 +655,7 @@ function renderTable() {
 /* ------------------------------ exports ------------------------------ */
 function ensureExportable() {
   if (!state.filtered.length || !state.columns.length) {
-    showToast('Export ke liye koi row nahi hai', 'error');
+    showToast('No rows available to export', 'error');
     return false;
   }
   return true;
@@ -713,7 +710,7 @@ function exportCsv() {
     lines.push(cols.map(function (c) { return csvEscape(csvExportValue(r, c)); }).join(','));
   });
   downloadBlob(new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), exportBaseName() + '.csv');
-  showToast('CSV download ho gaya', 'ok');
+  showToast('CSV downloaded', 'ok');
 }
 
 function excelExportValue(r, c) {
@@ -727,7 +724,7 @@ function excelExportValue(r, c) {
 function exportExcel() {
   if (!ensureExportable()) return;
   if (typeof XLSX === 'undefined') {
-    showToast('Excel library load nahi hui — internet check karke page reload karein', 'error');
+    showToast('Excel library failed to load — check your internet connection and reload the page', 'error');
     return;
   }
   try {
@@ -766,16 +763,15 @@ function exportExcel() {
     var wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Report');
     XLSX.writeFile(wb, exportBaseName() + '.xlsx', { cellDates: true, compression: true });
-    showToast('Excel download ho gaya (' + fmtInt(rows.length) + ' rows)', 'ok');
+    showToast('Excel downloaded (' + fmtInt(rows.length) + ' rows)', 'ok');
   } catch (err) {
-    showToast('Excel export fail: ' + (err && err.message ? err.message : err), 'error');
+    showToast('Excel export failed: ' + (err && err.message ? err.message : err), 'error');
   }
 }
 
 function describeFilters() {
   var f = state.filters, parts = [];
   if (f.period) parts.push('Month: ' + monthLabel(f.period));
-  if (f.dvsn) parts.push('Division: ' + f.dvsn);
   if (f.dateFrom || f.dateTo) parts.push('RR Date: ' + (f.dateFrom ? isoToDmy(f.dateFrom) : 'start') + ' to ' + (f.dateTo ? isoToDmy(f.dateTo) : 'end'));
   if (f.stationFrom) parts.push('From: ' + f.stationFrom);
   if (f.stationTo) parts.push('To: ' + f.stationTo);
@@ -844,7 +840,7 @@ function exportPdf() {
     document.body.classList.add('printing');
     setTimeout(function () { window.print(); }, 80);
   } catch (err) {
-    showToast('PDF export fail: ' + (err && err.message ? err.message : err), 'error');
+    showToast('PDF export failed: ' + (err && err.message ? err.message : err), 'error');
   }
 }
 

@@ -15,7 +15,7 @@
   <div class="auth-card">
     <div class="auth-logo">FR</div>
     <h1>Freight Register Dashboard</h1>
-    <p class="auth-sub">Pehli baar setup — Supabase project ki details paste karein (ek hi baar, is browser me save ho jayegi).</p>
+    <p class="auth-sub">First-time setup &mdash; paste your Supabase project details (done once, saved in this browser).</p>
     <form id="setupForm" autocomplete="off">
       <label for="setupUrl">Supabase Project URL</label>
       <input id="setupUrl" type="url" placeholder="https://xxxxxxxxxxxx.supabase.co" required spellcheck="false">
@@ -24,7 +24,7 @@
       <div id="setupMsg" class="msg"></div>
       <button type="submit" class="btn btn-primary btn-block" id="btnSetupSave">Save &amp; Continue</button>
     </form>
-    <p class="auth-note">Sirf <strong>anon public</strong> key daalein — <code>service_role</code> key kabhi nahi.</p>
+    <p class="auth-note">Use only the <strong>anon public</strong> key here &mdash; never the <code>service_role</code> secret key.</p>
     <button type="button" class="link-btn" id="btnSetupBack">Back to login</button>
   </div>
 </div>
@@ -37,13 +37,13 @@
     <p class="auth-sub">Railway Outward Freight Register &middot; FOIS monthly data</p>
     <form id="loginForm" autocomplete="on">
       <label for="loginEmail">Email</label>
-      <input id="loginEmail" type="email" placeholder="aapka@email.com" required autocomplete="username" spellcheck="false">
+      <input id="loginEmail" type="email" placeholder="you@email.com" required autocomplete="username" spellcheck="false">
       <label for="loginPassword">Password</label>
       <input id="loginPassword" type="password" placeholder="Password" required autocomplete="current-password">
       <div id="loginMsg" class="msg"></div>
       <button type="submit" class="btn btn-primary btn-block" id="loginBtn">Login</button>
     </form>
-    <p class="auth-note">Naya account admin banata hai (Supabase Dashboard se). Apna email/admin access ke liye <strong>rjtdivision@gmail.com</strong> se contact karein.</p>
+    <p class="auth-note">New accounts are created by the admin (via Supabase Dashboard). For access, contact <strong>rjtdivision@gmail.com</strong>.</p>
     <button type="button" class="link-btn" id="btnLinkSetup">Supabase connection setup</button>
   </div>
 </div>
@@ -84,10 +84,6 @@
           <div class="field">
             <label for="fPeriod">Month</label>
             <select id="fPeriod"></select>
-          </div>
-          <div class="field">
-            <label for="fDvsn">Division</label>
-            <select id="fDvsn"></select>
           </div>
           <div class="field">
             <label for="fDateFrom">RR Date from</label>
@@ -170,9 +166,9 @@
       </div>
 
       <p class="hint">
-        Tip: Column header pe click karke sort karein. Table ka totals row sirf screen/PDF ke liye hai —
-        Excel aur CSV export <strong>flat</strong> rehta hai (har record ek row, koi subtotal row nahi) taaki pivot bana sakein.
-        PDF me sirf wahi columns aate hain jo aapne select kiye hain.
+        Tip: Click a column header to sort. The totals row in the table is for screen/PDF only &mdash;
+        Excel and CSV exports stay <strong>flat</strong> (one record per row, no subtotal rows) so you can build pivots.
+        PDF includes only the columns you have selected.
       </p>
     </section>
 
@@ -184,14 +180,14 @@
           <span class="badge badge-admin">Admin only</span>
         </div>
         <p class="muted small">
-          FOIS <strong>Outward Freight Register</strong> CSV (jaise <code>MisOwtdFrgtRgtr.csv</code>) yahan drop karein.
-          File ka pehla data row <code>RR NUMBER</code> header se pehchana jata hai; <code>TOTAL</code> / <code>GRAND TOTAL</code> rows
-          apne aap skip ho jaati hain. Naye charge codes columns file me badhne par bhi apne aap handle ho jaate hain.
+          Drop the FOIS <strong>Outward Freight Register</strong> CSV here (e.g. <code>MisOwtdFrgtRgtr.csv</code>).
+          The first data row is detected by the <code>RR NUMBER</code> header; <code>TOTAL</code> / <code>GRAND TOTAL</code> rows
+          are skipped automatically. New charge code columns are also handled automatically as they appear in the file.
         </p>
         <div id="dropZone" class="drop-zone">
           <div class="drop-icon">&#8679;</div>
-          <div class="drop-text">CSV file yahan drag &amp; drop karein</div>
-          <div class="muted small">ya</div>
+          <div class="drop-text">Drag &amp; drop a CSV file here</div>
+          <div class="muted small">or</div>
           <button type="button" class="btn btn-primary" id="btnPickFile">Choose CSV file</button>
           <input type="file" id="csvFileInput" accept=".csv,text/csv" class="hidden-input">
         </div>
@@ -199,8 +195,8 @@
         <div id="uploadResult"></div>
       </div>
       <p class="hint">
-        Agar usi month (Division + From Date + Paid type + Data basis) ki file dobara upload karenge to purana import
-        automatically replace ho jayega — correction ke liye seedha nayi file upload karein.
+        Uploading a file for the same month (Division + From Date + Paid type + Data basis) again will automatically
+        replace the previous import &mdash; simply upload the corrected file.
       </p>
     </section>
 
@@ -230,8 +226,8 @@
           </table>
         </div>
         <div id="batchesEmpty" class="empty-state hidden">
-          <h3>Abhi koi data import nahi hua</h3>
-          <p>Admin "Upload CSV" tab se pehli monthly file import kare.</p>
+          <h3>No data imported yet</h3>
+          <p>The admin can import the first monthly file from the "Upload CSV" tab.</p>
         </div>
       </div>
     </section>
@@ -279,14 +275,14 @@
       <h3 id="tplModalTitle">Report templates</h3>
       <button type="button" class="modal-close" data-close aria-label="Close">&times;</button>
     </div>
-    <p class="muted small">Template me current <strong>columns + filters</strong> dono save hote hain. Load karne par report turant wahi ban jaati hai.</p>
+    <p class="muted small">Templates save the current <strong>columns + filters</strong>. Loading a template instantly restores that report.</p>
     <div id="tplList" class="tpl-list"></div>
     <div class="tpl-save">
-      <label for="tplName">New template &mdash; current columns + filters save karein</label>
+      <label for="tplName">New template &mdash; save current columns + filters</label>
       <div class="tpl-save-row">
         <input type="text" id="tplName" placeholder="Template name (e.g. Monthly Summary)" autocomplete="off">
         <label id="tplSharedWrap" class="check-inline hidden">
-          <input type="checkbox" id="tplShared"> Shared (sab staff ko dikhe)
+          <input type="checkbox" id="tplShared"> Shared (visible to all staff)
         </label>
         <button type="button" class="btn btn-primary" id="btnTplSave">Save</button>
       </div>
