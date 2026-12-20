@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Freight Register Dashboard</title>
+  <link rel="stylesheet" href="styles.css">
+  <style id="pageStyle"></style>
+</head>
+<body>
+
+<!-- ===================== FIRST-RUN SETUP ===================== -->
+<div id="setupView" class="auth-view hidden">
+  <div class="auth-card">
+    <div class="auth-logo">FR</div>
+    <h1>Freight Register Dashboard</h1>
+    <p class="auth-sub">Pehli baar setup — Supabase project ki details paste karein (ek hi baar, is browser me save ho jayegi).</p>
+    <form id="setupForm" autocomplete="off">
+      <label for="setupUrl">Supabase Project URL</label>
+      <input id="setupUrl" type="url" placeholder="https://xxxxxxxxxxxx.supabase.co" required spellcheck="false">
+      <label for="setupKey">Supabase anon (public) key</label>
+      <textarea id="setupKey" rows="3" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." required spellcheck="false"></textarea>
+      <div id="setupMsg" class="msg"></div>
+      <button type="submit" class="btn btn-primary btn-block" id="btnSetupSave">Save &amp; Continue</button>
+    </form>
+    <p class="auth-note">Sirf <strong>anon public</strong> key daalein — <code>service_role</code> key kabhi nahi.</p>
+    <button type="button" class="link-btn" id="btnSetupBack">Back to login</button>
+  </div>
+</div>
+
+<!-- ===================== LOGIN ===================== -->
+<div id="loginView" class="auth-view hidden">
+  <div class="auth-card">
+    <div class="auth-logo">FR</div>
+    <h1>Freight Register Dashboard</h1>
+    <p class="auth-sub">Railway Outward Freight Register &middot; FOIS monthly data</p>
+    <form id="loginForm" autocomplete="on">
+      <label for="loginEmail">Email</label>
+      <input id="loginEmail" type="email" placeholder="aapka@email.com" required autocomplete="username" spellcheck="false">
+      <label for="loginPassword">Password</label>
+      <input id="loginPassword" type="password" placeholder="Password" required autocomplete="current-password">
+      <div id="loginMsg" class="msg"></div>
+      <button type="submit" class="btn btn-primary btn-block" id="loginBtn">Login</button>
+    </form>
+    <p class="auth-note">Naya account admin banata hai (Supabase Dashboard se). Apna email/admin access ke liye <strong>rjtdivision@gmail.com</strong> se contact karein.</p>
+    <button type="button" class="link-btn" id="btnLinkSetup">Supabase connection setup</button>
+  </div>
+</div>
+
+<!-- ===================== APP ===================== -->
+<div id="appView" class="hidden">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">FR</div>
+      <div>
+        <div class="brand-title">Freight Register Dashboard</div>
+        <div class="brand-sub">Outward Freight Register &middot; FOIS monthly data</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span id="userChip" class="user-chip"></span>
+      <button type="button" class="btn btn-ghost" id="btnLogout">Logout</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button type="button" class="tab-btn active" data-tab="report">Report</button>
+    <button type="button" class="tab-btn admin-only hidden" data-tab="upload">Upload CSV</button>
+    <button type="button" class="tab-btn" data-tab="months">Months</button>
+  </nav>
+
+  <main class="main">
+
+    <!-- ===================== REPORT TAB ===================== -->
+    <section id="tabReport" class="tab-panel">
+
+      <div class="card filter-card">
+        <div class="card-head">
+          <h2>Filters</h2>
+          <button type="button" class="btn btn-sm" id="btnResetFilters">Reset filters</button>
+        </div>
+        <div class="filter-grid">
+          <div class="field">
+            <label for="fPeriod">Month</label>
+            <select id="fPeriod"></select>
+          </div>
+          <div class="field">
+            <label for="fDvsn">Division</label>
+            <select id="fDvsn"></select>
+          </div>
+          <div class="field">
+            <label for="fDateFrom">RR Date from</label>
+            <input type="date" id="fDateFrom">
+          </div>
+          <div class="field">
+            <label for="fDateTo">RR Date to</label>
+            <input type="date" id="fDateTo">
+          </div>
+          <div class="field">
+            <label for="fStationFrom">From station</label>
+            <input type="text" id="fStationFrom" list="dlStationFrom" placeholder="Any station" autocomplete="off">
+            <datalist id="dlStationFrom"></datalist>
+          </div>
+          <div class="field">
+            <label for="fStationTo">To station</label>
+            <input type="text" id="fStationTo" list="dlStationTo" placeholder="Any station" autocomplete="off">
+            <datalist id="dlStationTo"></datalist>
+          </div>
+          <div class="field">
+            <label for="fCommodity">Commodity</label>
+            <select id="fCommodity"></select>
+          </div>
+          <div class="field">
+            <label for="fConsignee">Consignee</label>
+            <select id="fConsignee"></select>
+          </div>
+          <div class="field">
+            <label for="fPaymentMode">Payment mode</label>
+            <select id="fPaymentMode"></select>
+          </div>
+          <div class="field">
+            <label for="fMinFinal">Final freight &ge; (&#8377;)</label>
+            <input type="number" id="fMinFinal" min="0" step="0.01" placeholder="Min">
+          </div>
+          <div class="field">
+            <label for="fMaxFinal">Final freight &le; (&#8377;)</label>
+            <input type="number" id="fMaxFinal" min="0" step="0.01" placeholder="Max">
+          </div>
+          <div class="field field-wide">
+            <label for="fSearch">Search</label>
+            <input type="search" id="fSearch" placeholder="RR no, commodity, station, consignee, invoice, ePayment ID..." autocomplete="off">
+          </div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <span id="rowCountLabel" class="row-count">0 records</span>
+        </div>
+        <div class="toolbar-right">
+          <button type="button" class="btn" id="btnColumns">Columns</button>
+          <button type="button" class="btn" id="btnTemplates">Templates</button>
+          <span class="toolbar-sep"></span>
+          <button type="button" class="btn btn-excel" id="btnExportExcel">Excel</button>
+          <button type="button" class="btn btn-pdf" id="btnExportPdf">PDF</button>
+          <button type="button" class="btn" id="btnExportCsv">CSV</button>
+        </div>
+      </div>
+
+      <div id="summaryCards" class="summary-grid"></div>
+
+      <div class="card table-card">
+        <div id="tableWrap" class="table-wrap hidden">
+          <table class="data-table">
+            <thead id="tableHead"></thead>
+            <tbody id="tableBody"></tbody>
+            <tfoot id="tableFoot"></tfoot>
+          </table>
+        </div>
+        <div id="emptyState" class="empty-state hidden"></div>
+        <div class="pager">
+          <span id="pagerInfo" class="muted small">0 records</span>
+          <div class="pager-controls">
+            <button type="button" class="btn btn-sm" id="btnPrevPage">Prev</button>
+            <span id="pageLabel" class="small"></span>
+            <button type="button" class="btn btn-sm" id="btnNextPage">Next</button>
+          </div>
+        </div>
+      </div>
+
+      <p class="hint">
+        Tip: Column header pe click karke sort karein. Table ka totals row sirf screen/PDF ke liye hai —
+        Excel aur CSV export <strong>flat</strong> rehta hai (har record ek row, koi subtotal row nahi) taaki pivot bana sakein.
+        PDF me sirf wahi columns aate hain jo aapne select kiye hain.
+      </p>
+    </section>
+
+    <!-- ===================== UPLOAD TAB (ADMIN) ===================== -->
+    <section id="tabUpload" class="tab-panel hidden">
+      <div class="card">
+        <div class="card-head">
+          <h2>Monthly CSV upload</h2>
+          <span class="badge badge-admin">Admin only</span>
+        </div>
+        <p class="muted small">
+          FOIS <strong>Outward Freight Register</strong> CSV (jaise <code>MisOwtdFrgtRgtr.csv</code>) yahan drop karein.
+          File ka pehla data row <code>RR NUMBER</code> header se pehchana jata hai; <code>TOTAL</code> / <code>GRAND TOTAL</code> rows
+          apne aap skip ho jaati hain. Naye charge codes columns file me badhne par bhi apne aap handle ho jaate hain.
+        </p>
+        <div id="dropZone" class="drop-zone">
+          <div class="drop-icon">&#8679;</div>
+          <div class="drop-text">CSV file yahan drag &amp; drop karein</div>
+          <div class="muted small">ya</div>
+          <button type="button" class="btn btn-primary" id="btnPickFile">Choose CSV file</button>
+          <input type="file" id="csvFileInput" accept=".csv,text/csv" class="hidden-input">
+        </div>
+        <div id="uploadPreview" class="hidden"></div>
+        <div id="uploadResult"></div>
+      </div>
+      <p class="hint">
+        Agar usi month (Division + From Date + Paid type + Data basis) ki file dobara upload karenge to purana import
+        automatically replace ho jayega — correction ke liye seedha nayi file upload karein.
+      </p>
+    </section>
+
+    <!-- ===================== MONTHS TAB ===================== -->
+    <section id="tabMonths" class="tab-panel hidden">
+      <div class="card">
+        <div class="card-head">
+          <h2>Imported months</h2>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table months-table">
+            <thead>
+              <tr>
+                <th>Month</th>
+                <th>Division</th>
+                <th>Paid / Data</th>
+                <th>File</th>
+                <th class="num">RR rows</th>
+                <th class="num">Charge items</th>
+                <th class="num">Computed basic</th>
+                <th class="num">Computed final</th>
+                <th>Imported at</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="batchesBody"></tbody>
+          </table>
+        </div>
+        <div id="batchesEmpty" class="empty-state hidden">
+          <h3>Abhi koi data import nahi hua</h3>
+          <p>Admin "Upload CSV" tab se pehli monthly file import kare.</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ===================== COLUMN PICKER MODAL ===================== -->
+<div id="columnModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="colModalTitle">
+  <div class="modal-card modal-lg">
+    <div class="modal-head">
+      <h3 id="colModalTitle">Choose columns</h3>
+      <button type="button" class="modal-close" data-close aria-label="Close">&times;</button>
+    </div>
+    <div class="col-picker">
+      <div class="col-pane">
+        <div class="col-pane-head">
+          <span>Available columns</span>
+          <input type="search" id="colSearch" placeholder="Search column..." autocomplete="off">
+        </div>
+        <div id="colAvailable" class="col-list"></div>
+      </div>
+      <div class="col-pane">
+        <div class="col-pane-head">
+          <span>Selected <span id="selCount" class="muted"></span></span>
+          <span class="muted small">Drag to reorder</span>
+        </div>
+        <div id="colSelected" class="col-list"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn" id="btnColReset">Reset to default</button>
+      <div class="modal-foot-right">
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="button" class="btn btn-primary" id="btnColApply">Apply columns</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== TEMPLATES MODAL ===================== -->
+<div id="templateModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="tplModalTitle">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 id="tplModalTitle">Report templates</h3>
+      <button type="button" class="modal-close" data-close aria-label="Close">&times;</button>
+    </div>
+    <p class="muted small">Template me current <strong>columns + filters</strong> dono save hote hain. Load karne par report turant wahi ban jaati hai.</p>
+    <div id="tplList" class="tpl-list"></div>
+    <div class="tpl-save">
+      <label for="tplName">New template &mdash; current columns + filters save karein</label>
+      <div class="tpl-save-row">
+        <input type="text" id="tplName" placeholder="Template name (e.g. Monthly Summary)" autocomplete="off">
+        <label id="tplSharedWrap" class="check-inline hidden">
+          <input type="checkbox" id="tplShared"> Shared (sab staff ko dikhe)
+        </label>
+        <button type="button" class="btn btn-primary" id="btnTplSave">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== OVERLAYS ===================== -->
+<div id="toast" class="toast"></div>
+
+<div id="loadingOverlay" class="loading-overlay hidden">
+  <div class="spinner"></div>
+  <div id="loadingText" class="loading-text">Please wait...</div>
+</div>
+
+<!-- Print / PDF area — sirf selected columns ka report -->
+<div id="printArea"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
