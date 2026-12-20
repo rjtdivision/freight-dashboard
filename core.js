@@ -137,12 +137,12 @@ function parseDdMmYyyy(s) {
   return y + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0');
 }
 
-/* 'yyyy-mm-dd' -> 'dd-mm-yyyy' */
+/* 'yyyy-mm-dd' -> 'dd/mm/yyyy' */
 function isoToDmy(iso) {
   if (!iso) return '';
   var p = String(iso).slice(0, 10).split('-');
   if (p.length !== 3) return String(iso);
-  return p[2] + '-' + p[1] + '-' + p[0];
+  return p[2] + '/' + p[1] + '/' + p[0];
 }
 
 /* ------------------------------ header mapping ------------------------------ */

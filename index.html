@@ -90,58 +90,29 @@
       <div id="dashEmpty" class="empty-state hidden"></div>
 
       <div id="dashContent">
+        <div class="sec-head"><h2>Division Total</h2><span class="dash-tag">All stations</span></div>
         <div id="dashKpis" class="dash-kpis"></div>
-        <div id="dashInsights" class="dash-insights"></div>
 
-        <div class="dash-grid">
-          <div class="card dash-card dash-card-wide">
-            <div class="card-head">
-              <h2>Final Freight by Month</h2>
-              <span class="dash-tag">Trend</span>
-            </div>
-            <div id="dashChartMonthly"></div>
-          </div>
-          <div class="card dash-card">
-            <div class="card-head">
-              <h2>Payment Mode</h2>
-              <span class="dash-tag">RRs</span>
-            </div>
-            <div id="dashChartPayment"></div>
-          </div>
-          <div class="card dash-card">
-            <div class="card-head">
-              <h2>Top Commodities by Final Freight</h2>
-              <span class="dash-tag">Top 6</span>
-            </div>
-            <div id="dashChartCommodities"></div>
-          </div>
-          <div class="card dash-card">
-            <div class="card-head">
-              <h2>Rake Type</h2>
-              <span class="dash-tag">RRs</span>
-            </div>
-            <div id="dashChartRake"></div>
-          </div>
-          <div class="card dash-card">
-            <div class="card-head">
-              <h2>Top From Stations</h2>
-              <span class="dash-tag">Top 6</span>
-            </div>
-            <div id="dashChartFrom"></div>
-          </div>
-          <div class="card dash-card">
-            <div class="card-head">
-              <h2>Top To Stations</h2>
-              <span class="dash-tag">Top 6</span>
-            </div>
-            <div id="dashChartTo"></div>
-          </div>
-          <div class="card dash-card dash-card-wide">
-            <div class="card-head">
-              <h2>Wagon Type</h2>
-              <span class="dash-tag">RRs</span>
-            </div>
-            <div id="dashChartWagons"></div>
+        <div class="sec-head">
+          <h2>From Station wise</h2>
+          <input type="search" id="stnSearch" class="stn-search" placeholder="Search station..." autocomplete="off">
+        </div>
+        <div id="stnCards" class="stn-grid"></div>
+
+        <div class="sec-head"><h2>Commodity wise</h2><span class="dash-tag">All stations</span></div>
+        <div class="card table-card">
+          <div class="table-wrap">
+            <table class="data-table static-table">
+              <thead>
+                <tr>
+                  <th>Commodity</th><th class="num">RRs</th><th class="num">Wagons</th>
+                  <th class="num">Weight Charged (T)</th><th class="num">Basic Freight</th>
+                  <th class="num">GST</th><th class="num">Final Freight</th>
+                </tr>
+              </thead>
+              <tbody id="commBody"></tbody>
+              <tfoot id="commFoot"></tfoot>
+            </table>
           </div>
         </div>
       </div>
@@ -365,6 +336,20 @@
     </section>
 
   </main>
+</div>
+
+<!-- ===================== STATION DRILL-DOWN MODAL ===================== -->
+<div id="stationModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="stnModalTitle">
+  <div class="modal-card modal-lg stn-modal">
+    <div class="modal-head">
+      <div class="stn-head-left">
+        <button type="button" class="btn btn-sm hidden" id="stnBack">&larr; Months</button>
+        <h3 id="stnModalTitle">Station</h3>
+      </div>
+      <button type="button" class="modal-close" data-close aria-label="Close">&times;</button>
+    </div>
+    <div id="stnModalBody" class="stn-body"></div>
+  </div>
 </div>
 
 <!-- ===================== COLUMN PICKER MODAL ===================== -->

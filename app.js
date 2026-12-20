@@ -919,107 +919,190 @@ function populateDashMonths() {
   if (sel._smartRefresh) sel._smartRefresh();
 }
 
+/* ---- aggregation helpers for the dashboard ---- */
+function aggRows(rows) {
+  var a = { rrs: rows.length, wagons: 0, weight: 0, basic: 0, gst: 0, final: 0 };
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    a.wagons += Number(r.wagon_count) || 0;
+    a.weight += Number(r.weight_charged_t) || 0;
+    a.basic += Number(r.basic_freight) || 0;
+    a.gst += Number(r.gst_total) || 0;
+    a.final += Number(r.final_freight) || 0;
+  }
+  return a;
+}
+
+function groupRows(rows, keyFn) {
+  var m = new Map();
+  for (var i = 0; i < rows.length; i++) {
+    var k = keyFn(rows[i]);
+    if (k === null || k === undefined || String(k).trim() === '') k = '(not set)';
+    k = String(k);
+    var list = m.get(k);
+    if (!list) { list = []; m.set(k, list); }
+    list.push(rows[i]);
+  }
+  return m;
+}
+
+var STAT_DEFS = [
+  ['rrs', 'Total RRs', fmtInt],
+  ['wagons', 'Total Wagons', fmtInt],
+  ['weight', 'Total Weight Charged (T)', fmtNum],
+  ['basic', 'Basic Freight', fmtINR],
+  ['gst', 'GST', fmtINR],
+  ['final', 'Total Freight', fmtINR]
+];
+
+function dashRows() {
+  var all = state.registers || [];
+  var month = state.dashMonth || '';
+  return month ? all.filter(function (r) { return r.period_from === month; }) : all;
+}
+
 function renderDashboard() {
   var kpis = $('dashKpis'), content = $('dashContent'), empty = $('dashEmpty');
   if (!kpis) return;
   var all = state.registers || [];
-  var month = state.dashMonth || '';
-  var rows = month ? all.filter(function (r) { return r.period_from === month; }) : all;
   var hasAny = all.length > 0;
   if (empty) {
     empty.classList.toggle('hidden', hasAny);
-    if (!hasAny) empty.innerHTML = '<h3>No data imported yet</h3><p>The admin can import a monthly CSV from the "Upload CSV" tab &mdash; the dashboard will then show KPIs and charts here.</p>';
+    if (!hasAny) empty.innerHTML = '<h3>No data imported yet</h3><p>The admin can import a monthly CSV from the "Upload CSV" tab &mdash; the dashboard will then show the station-wise data here.</p>';
   }
   if (content) content.classList.toggle('hidden', !hasAny);
-  var s = summarize(rows);
+  var month = state.dashMonth || '';
+  var rows = dashRows();
+  var tot = aggRows(rows);
   if ($('dashSubtitle')) {
     $('dashSubtitle').textContent = !hasAny
-      ? 'Monthly freight overview at a glance'
-      : ((month ? monthLabel(month) : 'All months') + ' \u00B7 ' + fmtInt(rows.length) + ' RRs \u00B7 ' + fmtINRShort(s.final) + ' final freight');
+      ? 'Station-wise freight overview'
+      : ((month ? monthLabel(month) : 'All months') + ' \u00B7 ' + fmtInt(tot.rrs) + ' RRs \u00B7 ' + fmtINRShort(tot.final) + ' total freight');
   }
-  if (!hasAny) {
-    kpis.innerHTML = '';
-    if ($('dashInsights')) $('dashInsights').innerHTML = '';
-    return;
-  }
+  if (!hasAny) { kpis.innerHTML = ''; return; }
 
-  var dashCards = [
-    { key: 'rr', label: 'No. of RRs', value: fmtInt(s.rows), sub: 'one row per RR', icon: '#', tone: 'navy' },
-    { key: 'weight', label: 'Weight (T)', value: fmtNum(s.weight), sub: 'actual weight', icon: 'T', tone: 'cyan' },
-    { key: 'basic', label: 'Basic Freight', value: fmtINR(s.basic), sub: 'basic freight', icon: '\u20B9', tone: 'blue' },
-    { key: 'other', label: 'Other Charges', value: fmtINR(s.other), sub: 'other charges', icon: '+', tone: 'teal' },
-    { key: 'rebate', label: 'Rebate', value: fmtINR(s.rebate), sub: 'total rebate', icon: '\u2212', tone: 'teal' },
-    { key: 'total', label: 'Total Freight', value: fmtINR(s.total), sub: 'basic + other \u2212 rebate', icon: '\u03A3', tone: 'blue' },
-    { key: 'gst', label: 'GST', value: fmtINR(s.gst), sub: 'total GST', icon: '%', tone: 'cyan' },
-    { key: 'final', label: 'Final Freight', value: fmtINR(s.final), sub: 'total incl. GST', icon: '\u2713', tone: 'navy' }
-  ];
-  kpis.innerHTML = dashCards.map(kpiCardHtml).join('');
+  /* 1. division totals (top) */
+  var tones = ['navy', 'cyan', 'teal', 'blue', 'cyan', 'navy'];
+  var icons = ['#', 'W', 'T', '\u20B9', '%', '\u03A3'];
+  kpis.innerHTML = STAT_DEFS.map(function (d, i) {
+    return kpiCardHtml({ key: d[0], label: d[1], value: d[2](tot[d[0]]), sub: month ? monthLabel(month) : 'All months', icon: icons[i], tone: tones[i] });
+  }).join('');
 
-  /* insight tiles */
-  var distSum = 0, wagons = 0;
-  for (var i = 0; i < rows.length; i++) {
-    distSum += Number(rows[i].distance_km) || 0;
-    wagons += Number(rows[i].wagon_count) || 0;
-  }
-  var insights = [
-    ['Avg final freight / RR', fmtINR(s.rows ? s.final / s.rows : 0)],
-    ['Avg basic freight / tonne', fmtINR(s.weight ? s.basic / s.weight : 0)],
-    ['Avg lead distance', fmtNum(s.rows ? distSum / s.rows : 0) + ' km'],
-    ['Total wagons', fmtInt(wagons)]
-  ];
-  if ($('dashInsights')) {
-    $('dashInsights').innerHTML = insights.map(function (it) {
-      return '<div class="insight-tile"><span class="insight-label">' + esc(it[0]) + '</span>' +
-        '<span class="insight-value">' + esc(it[1]) + '</span></div>';
-    }).join('');
-  }
+  /* 2. from-station cards */
+  renderStationCards(rows);
 
-  /* charts */
-  var byMonth = sumBy(rows, function (r) { return r.period_from; }, function (r) { return r.final_freight; });
-  var monthEntries = sortedEntries(byMonth, 0)
-    .sort(function (a, b) { return a[0] < b[0] ? -1 : (a[0] > b[0] ? 1 : 0); })
-    .map(function (e) { return [monthLabel(e[0]), e[1]]; });
-  if ($('dashChartMonthly')) {
-    $('dashChartMonthly').innerHTML = barListHtml(monthEntries, fmtINRShort, null, 0);
-  }
+  /* 3. commodity wise (bottom) */
+  var comm = groupRows(rows, function (r) { return r.commodity_name || r.commodity_code; });
+  var list = Array.from(comm.entries()).map(function (e) { return { name: e[0], a: aggRows(e[1]) }; })
+    .sort(function (x, y) { return y.a.final - x.a.final || x.name.localeCompare(y.name); });
+  $('commBody').innerHTML = list.map(function (c) {
+    return '<tr><td title="' + esc(c.name) + '">' + esc(c.name) + '</td>' +
+      '<td class="num">' + fmtInt(c.a.rrs) + '</td><td class="num">' + fmtInt(c.a.wagons) + '</td>' +
+      '<td class="num">' + fmtNum(c.a.weight) + '</td><td class="num">' + fmtINR(c.a.basic) + '</td>' +
+      '<td class="num">' + fmtINR(c.a.gst) + '</td><td class="num">' + fmtINR(c.a.final) + '</td></tr>';
+  }).join('');
+  $('commFoot').innerHTML = '<tr><td>TOTAL</td>' +
+    '<td class="num">' + fmtInt(tot.rrs) + '</td><td class="num">' + fmtInt(tot.wagons) + '</td>' +
+    '<td class="num">' + fmtNum(tot.weight) + '</td><td class="num">' + fmtINR(tot.basic) + '</td>' +
+    '<td class="num">' + fmtINR(tot.gst) + '</td><td class="num">' + fmtINR(tot.final) + '</td></tr>';
+}
 
-  var payMap = sumBy(rows, function (r) { return r.payment_mode; }, null);
-  if ($('dashChartPayment')) {
-    $('dashChartPayment').innerHTML = donutHtml(sortedEntries(payMap, 0), s.rows, fmtInt(s.rows), 'RRs');
-  }
+function renderStationCards(rows) {
+  var box = $('stnCards');
+  if (!box) return;
+  var q = ($('stnSearch') ? $('stnSearch').value : '').trim().toLowerCase();
+  var groups = groupRows(rows, function (r) { return r.station_from; });
+  var list = Array.from(groups.entries()).map(function (e) { return { name: e[0], a: aggRows(e[1]) }; })
+    .filter(function (g) { return !q || g.name.toLowerCase().indexOf(q) >= 0; })
+    .sort(function (x, y) { return y.a.final - x.a.final || x.name.localeCompare(y.name); });
+  if (!list.length) { box.innerHTML = '<div class="muted small">No station found.</div>'; return; }
+  box.innerHTML = list.map(function (g) {
+    return '<button type="button" class="card stn-card" data-station="' + esc(g.name) + '">' +
+      '<div class="stn-card-head"><span class="stn-name">' + esc(g.name) + '</span><span class="stn-open">View &rsaquo;</span></div>' +
+      '<div class="stn-stats">' + STAT_DEFS.map(function (d) {
+        return '<div class="stn-stat"><span class="stn-stat-l">' + esc(d[1]) + '</span><span class="stn-stat-v">' + esc(d[2](g.a[d[0]])) + '</span></div>';
+      }).join('') + '</div></button>';
+  }).join('');
+}
 
-  var commMap = sumBy(rows, function (r) { return r.commodity_name || r.commodity_code; }, function (r) { return r.final_freight; });
-  if ($('dashChartCommodities')) {
-    $('dashChartCommodities').innerHTML = barListHtml(sortedEntries(commMap, 6), fmtINRShort, function (e) {
-      return shareOf(e[1], s.final);
-    }, 0);
-  }
+/* ---- station drill-down modal: months -> dates ---- */
+function openStationModal(station) {
+  state.stn = { station: station, month: '' };
+  $('stationModal').classList.remove('hidden');
+  renderStationModal();
+}
 
-  var rakeMap = sumBy(rows, function (r) { return r.rake_type; }, null);
-  if ($('dashChartRake')) {
-    $('dashChartRake').innerHTML = donutHtml(sortedEntries(rakeMap, 0), s.rows, fmtInt(s.rows), 'RRs');
-  }
+function statCardsHtml(a) {
+  return '<div class="stn-summary">' + STAT_DEFS.map(function (d) {
+    return '<div class="stn-sum-item"><span class="stn-stat-l">' + esc(d[1]) + '</span><span class="stn-sum-v">' + esc(d[2](a[d[0]])) + '</span></div>';
+  }).join('') + '</div>';
+}
 
-  var fromMap = sumBy(rows, function (r) { return r.station_from; }, null);
-  if ($('dashChartFrom')) {
-    $('dashChartFrom').innerHTML = barListHtml(sortedEntries(fromMap, 6), fmtInt, function (e) {
-      return shareOf(e[1], s.rows);
-    }, 1);
-  }
+function statCellsHtml(a) {
+  return '<td class="num">' + fmtInt(a.rrs) + '</td><td class="num">' + fmtInt(a.wagons) + '</td>' +
+    '<td class="num">' + fmtNum(a.weight) + '</td><td class="num">' + fmtINR(a.basic) + '</td>' +
+    '<td class="num">' + fmtINR(a.gst) + '</td><td class="num">' + fmtINR(a.final) + '</td>';
+}
 
-  var toMap = sumBy(rows, function (r) { return r.station_to; }, null);
-  if ($('dashChartTo')) {
-    $('dashChartTo').innerHTML = barListHtml(sortedEntries(toMap, 6), fmtInt, function (e) {
-      return shareOf(e[1], s.rows);
-    }, 2);
-  }
+var STAT_HEADS = '<th class="num">RRs</th><th class="num">Wagons</th><th class="num">Weight Charged (T)</th>' +
+  '<th class="num">Basic Freight</th><th class="num">GST</th><th class="num">Total Freight</th>';
 
-  var wagonMap = sumBy(rows, function (r) { return r.wagon_type; }, null);
-  if ($('dashChartWagons')) {
-    $('dashChartWagons').innerHTML = barListHtml(sortedEntries(wagonMap, 0), fmtInt, function (e) {
-      return shareOf(e[1], s.rows);
-    }, 3);
+function renderStationModal() {
+  var st = state.stn;
+  if (!st) return;
+  var rows = (state.registers || []).filter(function (r) { return String(r.station_from || '(not set)') === st.station || (!r.station_from && st.station === '(not set)'); });
+  var body = $('stnModalBody');
+  var back = $('stnBack');
+  if (!st.month) {
+    /* month-wise */
+    back.classList.add('hidden');
+    $('stnModalTitle').textContent = 'From Station: ' + st.station + ' \u00B7 Month wise';
+    var byMonth = groupRows(rows, function (r) { return r.period_from; });
+    var keys = Array.from(byMonth.keys()).sort().reverse();
+    body.innerHTML = statCardsHtml(aggRows(rows)) +
+      '<p class="muted small stn-hint">Click a month to see date-wise data.</p>' +
+      '<div class="table-wrap stn-table"><table class="data-table static-table"><thead><tr><th>Month</th>' + STAT_HEADS + '</tr></thead><tbody>' +
+      keys.map(function (k) {
+        return '<tr class="click-row" data-month="' + esc(k) + '"><td><strong>' + esc(monthLabel(k)) + '</strong> &rsaquo;</td>' + statCellsHtml(aggRows(byMonth.get(k))) + '</tr>';
+      }).join('') + '</tbody><tfoot><tr><td>TOTAL</td>' + statCellsHtml(aggRows(rows)) + '</tr></tfoot></table></div>';
+  } else {
+    /* date-wise */
+    back.classList.remove('hidden');
+    $('stnModalTitle').textContent = 'From Station: ' + st.station + ' \u00B7 ' + monthLabel(st.month) + ' \u00B7 Date wise';
+    var mrows = rows.filter(function (r) { return r.period_from === st.month; });
+    var byKey = groupRows(mrows, function (r) { return [r.rr_date || '', r.station_to || '', r.commodity_name || r.commodity_code || ''].join('\u0001'); });
+    var items = Array.from(byKey.entries()).map(function (e) {
+      var p = e[0].split('\u0001');
+      return { date: p[0], to: p[1] || '(not set)', comm: p[2] || '(not set)', a: aggRows(e[1]) };
+    }).sort(function (x, y) {
+      return x.date < y.date ? -1 : x.date > y.date ? 1 : (x.to.localeCompare(y.to) || x.comm.localeCompare(y.comm));
+    });
+    body.innerHTML = statCardsHtml(aggRows(mrows)) +
+      '<div class="table-wrap stn-table"><table class="data-table static-table"><thead><tr>' +
+      '<th>Date</th><th>From Station</th><th>To Station</th><th>Commodity Name</th>' + STAT_HEADS + '</tr></thead><tbody>' +
+      items.map(function (it) {
+        return '<tr><td>' + esc(it.date ? isoToDmy(it.date) : '') + '</td><td>' + esc(st.station) + '</td><td>' + esc(it.to) +
+          '</td><td title="' + esc(it.comm) + '">' + esc(it.comm) + '</td>' + statCellsHtml(it.a) + '</tr>';
+      }).join('') + '</tbody><tfoot><tr><td colspan="4">TOTAL</td>' + statCellsHtml(aggRows(mrows)) + '</tr></tfoot></table></div>';
   }
+  var tw = body.querySelector('.stn-table'); if (tw) tw.scrollTop = 0;
+}
+
+function bindDashboardEvents() {
+  if ($('stnCards')) {
+    $('stnCards').addEventListener('click', function (e) {
+      var c = e.target && e.target.closest ? e.target.closest('.stn-card') : null;
+      if (c) openStationModal(c.getAttribute('data-station'));
+    });
+  }
+  if ($('stnSearch')) $('stnSearch').addEventListener('input', function () { renderStationCards(dashRows()); });
+  if ($('stnModalBody')) {
+    $('stnModalBody').addEventListener('click', function (e) {
+      var tr = e.target && e.target.closest ? e.target.closest('tr[data-month]') : null;
+      if (tr && state.stn) { state.stn.month = tr.getAttribute('data-month'); renderStationModal(); }
+    });
+  }
+  if ($('stnBack')) $('stnBack').addEventListener('click', function () { if (state.stn) { state.stn.month = ''; renderStationModal(); } });
 }
 
 /* ------------------------------ exports ------------------------------ */
@@ -1112,7 +1195,7 @@ function exportExcel() {
         if (t === 'currency') cell.z = '"\u20B9"#,##0.00';
         else if (t === 'number') cell.z = '#,##0.00';
         else if (t === 'integer') cell.z = '#,##0';
-        else if (t === 'date') cell.z = 'dd-mm-yyyy';
+        else if (t === 'date') cell.z = 'dd/mm/yyyy';
       }
     }
 
@@ -1239,6 +1322,7 @@ function bindCoreEvents() {
       renderDashboard();
     });
   }
+  bindDashboardEvents();
   document.addEventListener('click', function (e) {
     if (e.target && e.target.closest && e.target.closest('.smart-select')) return;
     closeAllSmart(null);
