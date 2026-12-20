@@ -7,22 +7,10 @@
   <title>Outward Freight Details - Rajkot Division</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="icon" href="img/logo.png">
-  <script>try{var t=localStorage.getItem("freight_theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+  <script>try{var t=localStorage.getItem("freight_theme")||"dark";document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
   <style id="pageStyle"></style>
 </head>
 <body>
-
-<!-- ===================== SPLASH (3 seconds) ===================== -->
-<div id="splash" class="splash" aria-hidden="true">
-  <div class="splash-inner">
-    <div class="splash-logo"><img src="img/logo.png" alt="" onerror="this.style.display='none'"></div>
-    <h1 class="splash-title">OUTWARD FREIGHT DETAILS</h1>
-    <div class="splash-division">RAJKOT DIVISION</div>
-    <div class="splash-dept">COMMERCIAL DEPARTMENT (GOODS)</div>
-    <div class="credit-pill">Designed and Developed By <span class="credit-name">Gaurang Thakker, CGS</span></div>
-    <div class="splash-bar"><span></span></div>
-  </div>
-</div>
 
 <!-- ===================== FIRST-RUN SETUP ===================== -->
 <div id="setupView" class="auth-view hidden">
@@ -86,7 +74,6 @@
     <button type="button" class="tab-btn active" data-tab="dashboard">Dashboard</button>
     <button type="button" class="tab-btn" data-tab="report">Report</button>
     <button type="button" class="tab-btn admin-only hidden" data-tab="upload">Upload CSV</button>
-    <button type="button" class="tab-btn" data-tab="months">Months</button>
     <button type="button" class="tab-btn admin-only hidden" data-tab="users">Users</button>
   </nav>
 
@@ -103,11 +90,11 @@
         <div class="dash-filters">
           <div class="dash-month">
             <label for="fDashFY">F.Y.</label>
-            <select id="fDashFY"></select>
+            <select id="fDashFY" multiple></select>
           </div>
           <div class="dash-month">
             <label for="fDashMonth">Month</label>
-            <select id="fDashMonth"></select>
+            <select id="fDashMonth" multiple></select>
           </div>
         </div>
       </div>
@@ -125,19 +112,25 @@
         <div id="stnCards" class="stn-grid"></div>
 
         <div class="sec-head"><h2>Commodity wise</h2><span class="dash-tag">All stations</span></div>
-        <div class="card table-card">
-          <div class="table-wrap">
-            <table class="data-table static-table">
-              <thead>
-                <tr>
-                  <th>Commodity</th><th class="num">RRs</th><th class="num">Wagons</th>
-                  <th class="num">Weight Charged (T)</th><th class="num">Basic Freight</th>
-                  <th class="num">GST</th><th class="num">Final Freight</th>
-                </tr>
-              </thead>
-              <tbody id="commBody"></tbody>
-              <tfoot id="commFoot"></tfoot>
-            </table>
+        <div class="comm-layout">
+          <div class="card table-card comm-table-card">
+            <div class="table-wrap">
+              <table class="data-table static-table comm-table">
+                <thead>
+                  <tr>
+                    <th>Commodity</th><th class="num">RRs</th><th class="num">Wagons</th>
+                    <th class="num">Weight (T)</th><th class="num">Basic Freight</th>
+                    <th class="num">GST</th><th class="num">Final Freight</th>
+                  </tr>
+                </thead>
+                <tbody id="commBody"></tbody>
+                <tfoot id="commFoot"></tfoot>
+              </table>
+            </div>
+          </div>
+          <div class="card comm-pie-card">
+            <div class="card-head"><h2>Commodity share</h2><span class="dash-tag">Final Freight</span></div>
+            <div id="commPie"></div>
           </div>
         </div>
       </div>
@@ -154,11 +147,11 @@
         <div class="filter-grid">
           <div class="field">
             <label for="fFY">F.Y.</label>
-            <select id="fFY"></select>
+            <select id="fFY" multiple></select>
           </div>
           <div class="field">
             <label for="fPeriod">Month</label>
-            <select id="fPeriod"></select>
+            <select id="fPeriod" multiple></select>
           </div>
           <div class="field">
             <label for="fDateFrom">RR Date from</label>
@@ -180,15 +173,15 @@
           </div>
           <div class="field">
             <label for="fCommodity">Commodity</label>
-            <select id="fCommodity"></select>
+            <select id="fCommodity" multiple></select>
           </div>
           <div class="field">
             <label for="fConsignee">Consignee</label>
-            <select id="fConsignee"></select>
+            <select id="fConsignee" multiple></select>
           </div>
           <div class="field">
             <label for="fPaymentMode">Payment mode</label>
-            <select id="fPaymentMode"></select>
+            <select id="fPaymentMode" multiple></select>
           </div>
           <div class="field field-wide">
             <label for="fSearch">Smart search</label>
@@ -268,38 +261,6 @@
       </p>
     </section>
 
-    <!-- ===================== MONTHS TAB ===================== -->
-    <section id="tabMonths" class="tab-panel hidden">
-      <div class="card">
-        <div class="card-head">
-          <h2>Imported months</h2>
-        </div>
-        <div class="table-wrap">
-          <table class="data-table months-table">
-            <thead>
-              <tr>
-                <th>Month</th>
-                <th>Division</th>
-                <th>Paid / Data</th>
-                <th>File</th>
-                <th class="num">No. of RRs</th>
-                <th class="num">Charge items</th>
-                <th class="num">Computed basic</th>
-                <th class="num">Computed final</th>
-                <th>Imported at</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody id="batchesBody"></tbody>
-          </table>
-        </div>
-        <div id="batchesEmpty" class="empty-state hidden">
-          <h3>No data imported yet</h3>
-          <p>The admin can import the first monthly file from the "Upload CSV" tab.</p>
-        </div>
-      </div>
-    </section>
-
     <!-- ===================== USERS TAB (ADMIN) ===================== -->
     <section id="tabUsers" class="tab-panel hidden">
       <div class="card">
@@ -376,6 +337,17 @@
         <h3 id="stnModalTitle">Station</h3>
       </div>
       <button type="button" class="modal-close" data-close aria-label="Close">&times;</button>
+    </div>
+    <div id="stnFilters" class="stn-filters hidden">
+      <div class="field">
+        <label for="fStnTo">To Station</label>
+        <select id="fStnTo" multiple></select>
+      </div>
+      <div class="field">
+        <label for="fStnComm">Commodity</label>
+        <select id="fStnComm" multiple></select>
+      </div>
+      <button type="button" class="btn btn-sm" id="stnFilterReset">Reset</button>
     </div>
     <div id="stnModalBody" class="stn-body"></div>
   </div>

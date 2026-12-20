@@ -91,10 +91,7 @@ function applyTemplate(t) {
   var avail = getColMap();
   var cols = (Array.isArray(t.columns) ? t.columns : []).filter(function (k) { return !!avail[k]; });
   if (cols.length) state.columns = cols;
-  state.filters = Object.assign({}, EMPTY_FILTERS, (t.filters && typeof t.filters === 'object') ? t.filters : {});
-  Object.keys(EMPTY_FILTERS).forEach(function (k) {
-    state.filters[k] = state.filters[k] == null ? '' : String(state.filters[k]);
-  });
+  state.filters = normalizeFilters(t.filters && typeof t.filters === 'object' ? t.filters : null);
   sanitizeFilters();
   syncFilterInputs();
   saveColumns();
@@ -586,7 +583,7 @@ function bindAdminEvents() {
   });
 
   /* ---- months tab ---- */
-  $('batchesBody').addEventListener('click', function (e) {
+  if ($('batchesBody')) $('batchesBody').addEventListener('click', function (e) {
     var btn = e.target && e.target.closest ? e.target.closest('[data-batch-del]') : null;
     if (btn) deleteBatch(btn.getAttribute('data-batch-del'));
   });
